@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useAsync, useUnsavedChanges } from '../hooks';
 import type { Apparatus, Routine, RoutineSlot } from '../types';
 import { EmptyState, ErrorState, Icon, Loading, PageHeader, Toast } from '../components/ui';
+import { SlotList } from '../components/SlotList';
 import { catalogOf, ElementFilterControls, elementLabel, elementsOfCatalog, emptyElementFilters, filterElementChoices } from '../elementFilters';
 
 export function RoutinesPage({ setDirty }: { setDirty: (dirty: boolean) => void }) {
@@ -48,12 +49,6 @@ export function RoutinesPage({ setDirty }: { setDirty: (dirty: boolean) => void 
     picker >= next.length ? next.push(slot) : next.splice(picker, 1, slot);
     setSlots(next.map((item, index) => ({ ...item, position: index + 1 }))); setPicker(null); setQuery(''); markDirty(true);
   }
-  function move(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= slots.length) return;
-    const next = [...slots]; [next[index], next[target]] = [next[target], next[index]];
-    setSlots(next.map((slot, position) => ({ ...slot, position: position + 1 }))); markDirty(true);
-  }
   async function save(event: FormEvent) {
     event.preventDefault(); setSaving(true);
     try {
@@ -98,14 +93,8 @@ export function RoutinesPage({ setDirty }: { setDirty: (dirty: boolean) => void 
           {apparatusOptions.map((item) => <option key={item.id} value={item.id} disabled={slotCatalogs.size > 0 && !slotCatalogs.has(item.catalog)}>{item.name}{apparatusOptions.some((x) => x.catalog !== item.catalog) ? ` (zapis ${item.catalog === 'tumbling' ? 'ścieżkowy' : 'trampolinowy'})` : ''}</option>)}
         </select><small>{slotCatalogs.size ? 'Układ pojawi się przy wejściach na tym sprzęcie. Sprzęt z innym zapisem wybierzesz, gdy usuniesz elementy.' : 'Układ pojawi się przy wejściach na tym sprzęcie.'}</small></label>}
         <div className="field-label"><span>Elementy układu</span><small>{slots.length} / dowolna liczba</small></div>
-        <div className="slot-list">
-          {slots.map((slot, index) => <div className={`slot ${duplicateIds.has(slot.elementId) ? 'duplicate' : ''}`} key={`${slot.elementId}-${index}`}>
-            <span className="slot-number">{index + 1}</span><button type="button" className="slot-main" onClick={() => setPicker(index)}><strong>{slot.code ?? elements.data?.find((x) => x.id === slot.elementId)?.code}</strong><small>{slot.name ?? elements.data?.find((x) => x.id === slot.elementId)?.name ?? 'Bez nazwy'}</small></button>
-            {duplicateIds.has(slot.elementId) && <span className="duplicate-tag">powtórzenie</span>}
-            <div className="slot-actions"><button type="button" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Przesuń w górę">↑</button><button type="button" disabled={index === slots.length - 1} onClick={() => move(index, 1)} aria-label="Przesuń w dół">↓</button><button type="button" onClick={() => { setSlots(slots.filter((_, i) => i !== index).map((x, i) => ({ ...x, position: i + 1 }))); markDirty(true); }} aria-label="Usuń">×</button></div>
-          </div>)}
-          <button type="button" className="add-slot" onClick={() => setPicker(slots.length)}><Icon name="plus"/> Dodaj element na pozycji {slots.length + 1}</button>
-        </div>
+        <SlotList slots={slots} duplicateIds={duplicateIds} onPick={setPicker} onChange={(next) => { setSlots(next); markDirty(true); }}
+          describe={(slot) => { const current = elements.data?.find((x) => x.id === slot.elementId); return { code: slot.code ?? current?.code ?? '—', name: slot.name ?? current?.name ?? 'Bez nazwy' }; }}/>
         <p className="hint">Każde wykonanie układu otrzyma osobną migawkę kodów. Edycja tego szablonu nie zmieni wcześniejszych treningów.</p>
         <div className="sheet-actions"><button type="button" className="button secondary" onClick={close}>Anuluj</button><button className="button primary" disabled={saving || slots.length === 0}>{saving ? 'Zapisywanie…' : 'Zapisz układ'}</button></div>
       </form>

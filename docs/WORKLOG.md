@@ -434,3 +434,15 @@ Wersja 0.8.0. Niezacommitowane.
 - PR utworzył i scalił użytkownik (na tym komputerze nie ma `gh`, a przeglądarka w aplikacji nie była zalogowana do GitHuba). `deploy.yml` sukces, `/api/health` → `0.8.0+c9d67b2`, strona 200, `/api/execution-types`, `/api/trainings`, `/api/admin/users` bez logowania → 401, jedna maszyna (`started`, kontrola 1/1).
 - Kopia przed migracją na serwerze: `/data/backups/acronote-2026-11-26T00-48-52-650Z-0.8.0_c9d67b2.db`.
 - Baza produkcyjna po migracji (odczyt przez `fly ssh`, skrypt tylko do odczytu, usunięty po użyciu): wersja 10, `integrity_check` ok, `foreign_key_check` pusty, `activities` z rodzajem `combo`; 10 kont, 27 treningów, 248 wejść, 486 czynności, 522 elementy w układach, 43 miejsca lądowania; 2 nieukończone pojedyncze elementy, 2 nieukończone elementy układów, 4 nieukończone wejścia; wszystkie 10 kont ma Siatkę i Ścieżkę — dokładnie jak w próbie na kopii.
+
+## Iteracja 2026-11-26 (2) — nieukończony ×N i szablon układu jak wejście, wersja 0.9.0
+
+Prośba użytkownika: edycja elementów w układzie jak elementów w wejściu; możliwość zwielokrotnienia połączenia z nieudanym elementem („robię coś 3 razy i zawsze nie udaje mi się ostatni element” — jedna pozycja zamiast trzech). Ustalone: „nie wyszedł” przy ×N = nieudany w każdym z N wykonań, tak samo dla pojedynczych elementów; szablon: przytrzymanie, Duplikuj/Usuń, uchwyt.
+
+- API: zniknęła reguła „nieukończone tylko ×1”; `failed` rośnie o liczbę wykonań pozycji (dotychczasowe oznaczenia są przy ×1, więc bez migracji i bez zmiany liczb). Czas nadal tylko ×1.
+- Edytor: `isSingleExecution` = tylko czas; licznik odblokowany przy nieukończonym; przy zaznaczaniu na ×N pytanie „We wszystkich (×N)” / „W jednym: rozdziel na ×(N−1) i ×1” / „Anuluj”; podpowiedź, że element nie wyszedł w każdym wykonaniu; „Rozłącz” zachowuje oznaczenie przy ×N; zbiorcza liczba wykonań nie pomija już nieukończonych.
+- `components/sortable.tsx` (wydzielone z edytora): `useLongPress`, `verticalOnly`, `dragAccessibility`, `moveItem`, `positionsLabel`. `components/SlotList.tsx`: lista elementów szablonu (dotknięcie = zmiana elementu, przytrzymanie = zaznaczenie, przyklejony pasek Anuluj/Duplikuj/Usuń z potwierdzeniem, uchwyt), używana w *Układy* i w „Edytuj szablon” w treningu; zastąpiła przyciski ↑/↓/×. `duplicateSlots` (na koniec, bez id pozycji), `removeSlots`, `moveSlot` z numeracją od nowa.
+
+Weryfikacja: `npm test` 254/254 (API 165, web 89; nowy `slotList.test.ts`, zmienione testy nieukończonych ×N), `npm run typecheck`, `npm run build`. Przeglądarka (zbudowana aplikacja, testowa baza, 375×812 i desktop): w „Układ 1” przytrzymanie + dotknięcie zaznacza 2 pozycje, bez uchwytów i bez otwierania wyboru; „Duplikuj” dopisuje kopie jako 9 i 10 z oznaczeniem powtórzenia; „Usuń” z potwierdzeniem; przeciągnięcie ostatniej pozycji na 7; zapis szablonu, a wykonanie w starym treningu zachowało swoje 8 elementów. W treningu: układ ×1 z nieudanym ostatnim elementem → licznik odblokowany, ×3, podpowiedź; zaznaczenie drugiego elementu przy ×3 → pytanie → „We wszystkich (×3)”; po zapisie statystyki: oba elementy 3 wykonania, 3 nieudane.
+
+Wersja 0.9.0. Niezacommitowane.

@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS training_entries (
 );
 -- kind: a single element, a routine (template) execution, or a combo ("Połączenie": elements joined
 -- in the editor, without a template). Routine and combo elements are kept in activity_elements.
--- unfinished: the element did not work out (single elements; routine/combo elements carry their own flag).
+-- unfinished: the element did not work out in each execution of the position (single elements; routine/combo
+-- elements carry their own flag), so ×3 means three failed attempts.
 CREATE TABLE IF NOT EXISTS activities (
   id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL REFERENCES training_entries(id) ON DELETE CASCADE,
   position INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('element','routine','combo')),

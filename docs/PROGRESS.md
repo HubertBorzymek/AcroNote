@@ -10,6 +10,11 @@
 
 **Weryfikacja 0.8.0:** 252 testy automatyczne (API 165, web 87), kontrola typów, build, audyt 0, migracja v10 w teście i na testowej kopii v9, test przeglądarkowy 375×812. Migracja v10 sprawdzona na kopii produkcji przed wdrożeniem i na produkcji po nim. Niezweryfikowane: przeciąganie palcem na iPhonie.
 
+## Wersja 0.9.0 — nieukończony ×N, szablon układu jak wejście (niewdrożona)
+
+- „Nie wyszedł” przy ×N znaczy: nie wyszedł w każdym wykonaniu (np. połączenie ×3 z nieudanym ostatnim elementem to jedna pozycja i 3 nieudane próby). Przy zaznaczaniu na ×N pytanie: we wszystkich czy w jednym (rozdzielenie).
+- Elementy szablonu układu: przytrzymanie zaznacza, „Duplikuj”/„Usuń”, uchwyt zmienia kolejność — w zakładce *Układy* i w „Edytuj szablon” w treningu.
+
 ## Wersja 0.8.0 — połączenia i nieukończony element (wdrożona 2026-11-26)
 
 - „Połącz” łączy zaznaczone elementy w połączenie (np. rundak–flik–salto na ścieżce); wiele połączeń w wejściu, każde z liczbą wykonań, czasem i czasami elementów; przestawianie elementów, „Rozłącz”, „Zapisz jako układ”. Działa na każdym sprzęcie.

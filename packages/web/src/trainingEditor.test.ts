@@ -171,6 +171,8 @@ describe('połączenia i nieukończone elementy', () => {
     const parts = splitCombo(combo);
     expect(parts.map((item) => [item.type, item.elementCode, item.executionTypeName, item.timeMs])).toEqual([['element', '(', 'Ścieżka', null], ['element', 'F', 'Ścieżka', null], ['element', '00/', 'Zeskok', 900]]);
     expect(splitCombo({ ...combo, repetitions: 2 }).every((item) => item.repetitions === 2 && item.timeMs === null)).toBe(true);
+    const failedTwice = { ...combo, repetitions: 2, elements: combo.elements!.map((item, index) => ({ ...item, timeMs: null, unfinished: index === 2 })) };
+    expect(splitCombo(failedTwice).map((item) => item.unfinished)).toEqual([false, false, true]);
     expect(comboSlots(combo)).toEqual([{ elementId: '(', code: '(', name: undefined, position: 1 }, { elementId: 'F', code: 'F', name: undefined, position: 2 }, { elementId: '00/', code: '00/', name: undefined, position: 3 }].map((slot) => ({ ...slot, name: null })));
   });
 
@@ -180,8 +182,9 @@ describe('połączenia i nieukończone elementy', () => {
     const [routineRest, routineFailed] = splitOffUnfinished({ ...routine, repetitions: 2, timeMs: null, elements: [{ code: '41o', executionTypeName: 'Siatka' }, { code: '800o', executionTypeName: 'Materac' }] });
     expect(routineRest!.repetitions).toBe(1); expect(routineFailed).toMatchObject({ repetitions: 1, unfinished: false });
     expect(splitOffUnfinished(single('40o'))).toHaveLength(1);
-    expect(isSingleExecution(single('40o', { unfinished: true }))).toBe(true);
-    expect(isSingleExecution({ ...routine, timeMs: null, elements: [{ code: '41o', executionTypeName: 'Siatka', unfinished: true }] })).toBe(true);
+    // An unfinished element can be ×N (it failed every time); only a time keeps a position ×1.
+    expect(isSingleExecution(single('40o', { unfinished: true }))).toBe(false);
+    expect(isSingleExecution(single('40o', { timeMs: 1000 }))).toBe(true);
     expect(entryHasUnfinished({ defaultExecutionTypeName: 'Siatka', activities: [single('40o'), single('41o', { unfinished: true })] })).toBe(true);
     expect(entryHasUnfinished({ defaultExecutionTypeName: 'Siatka', unfinished: true, activities: [single('40o')] })).toBe(false);
     const middle = { ...routine, elements: [{ code: '41o', executionTypeName: 'Siatka', unfinished: true }, { code: '800o', executionTypeName: 'Materac' }] };
@@ -189,6 +192,6 @@ describe('połączenia i nieukończone elementy', () => {
     expect(unfinishedInMiddle({ ...middle, elements: [{ code: '41o', executionTypeName: 'Siatka' }, { code: '800o', executionTypeName: 'Materac', unfinished: true }] })).toBe(false);
     // Duplicates and bulk changes leave unfinished positions as they are.
     expect(duplicateActivities([single('40o', { unfinished: true })], new Set([0]))[1]!.unfinished).toBe(false);
-    expect(setRepetitions([single('40o', { unfinished: true })], new Set([0]), 3).skipped).toBe(1);
+    expect(setRepetitions([single('40o', { unfinished: true })], new Set([0]), 3)).toMatchObject({ skipped: 0, activities: [{ repetitions: 3, unfinished: true }] });
   });
 });

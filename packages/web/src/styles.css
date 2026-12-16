@@ -262,3 +262,17 @@ a.button{text-decoration:none;display:inline-flex;align-items:center;justify-con
 .combo-actions .button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .combo-routine{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px}
 @media(max-width:560px){.element-unfinished span{font-size:.64rem}.snapshot-elements>div.snapshot-row{gap:6px}}
+.split-prompt .unfinished-choice{display:grid;grid-template-columns:1fr;gap:8px}
+@media(min-width:560px){.split-prompt .unfinished-choice{grid-template-columns:1fr 1fr}.split-prompt .unfinished-choice .button:last-child{grid-column:1/-1}}
+/* Routine template: slots edited like positions in an entry. */
+.slot{-webkit-user-select:none;user-select:none}
+.slot .slot-main{-webkit-touch-callout:none;touch-action:manipulation;flex:1;min-width:0}
+.slot.selected{border-color:var(--green);box-shadow:0 0 0 2px var(--green)}
+.slot.selected .slot-number{background:var(--green);color:#fff}
+.slot.dragging{position:relative;z-index:5;box-shadow:0 10px 24px rgba(21,62,50,.18);border-color:var(--green)}
+.slot .drag-handle{align-self:stretch;width:36px}
+.slot-selection-bar{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:8px 10px;box-shadow:0 -6px 18px rgba(21,62,50,.08)}
+.slot-selection-bar>span{font-size:.8rem}
+.slot-selection-bar>div{display:flex;gap:6px}
+.slot-selection-bar .button{min-height:40px;padding:0 12px}
+.slot-help{margin:2px 0 0;font-size:.7rem;color:var(--muted);text-align:center}

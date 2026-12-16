@@ -72,8 +72,12 @@ describe('połączenia (combo) i nieukończone elementy', () => {
     const summary = (await get('/api/stats/summary')).json();
     expect(summary).toMatchObject({ unfinishedEntries: 1, totalElements: 9 });
     expect(summary.byElement.map((item: any) => [item.code, item.count, item.failed])).toEqual([['40o', 6, 0], ['41o', 3, 1]]);
-    // A combo with an unfinished element is one execution.
-    expect((await send('POST', '/api/trainings', { date: '2026-11-26', entries: [{ activities: [combo(0, 2)] }] })).statusCode).toBe(400);
+    // ×3 with the last element unfinished: it failed in all three executions; the others count as done three times.
+    const again = await send('POST', '/api/trainings', { date: '2026-11-27', entries: [{ activities: [combo(2, 3)] }] });
+    expect(again.statusCode, again.body).toBe(201);
+    expect(again.json().entries[0]).toMatchObject({ unfinished: true, activities: [{ repetitions: 3 }] });
+    const after = (await get('/api/stats/summary')).json();
+    expect(after.byElement.map((item: any) => [item.code, item.count, item.failed])).toEqual([['40o', 12, 3], ['41o', 6, 1]]);
   });
 
   it('nowe konto ma Siatkę i Ścieżkę; tych miejsc nie da się przemianować ani usunąć, można je ukryć', async () => {
