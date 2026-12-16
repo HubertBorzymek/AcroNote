@@ -4,20 +4,31 @@
 
 ## Stan bieżący
 
-**Aktualizacja:** 2026-11-26
+**Aktualizacja:** 2026-12-16
 
-**Etap:** produkcja działa na Fly.io w wersji 0.6.1 (baza v9). Na `dev`: 0.7.0 (commit 3f2b5c1) i niezacommitowane 0.8.0 — połączenia, nieukończony element, migracja v10.
+**Etap:** produkcja działa na Fly.io w wersji 0.8.0 (baza v10, PR #7, wdrożona 2026-11-26).
 
-**Weryfikacja 0.8.0:** 252 testy automatyczne (API 165, web 87), kontrola typów, build, audyt 0, migracja v10 w teście i na testowej kopii v9, test przeglądarkowy 375×812. Niezweryfikowane: migracja na kopii prawdziwej bazy produkcyjnej (wymagana przed wdrożeniem), przeciąganie palcem na iPhonie.
+**Weryfikacja 0.8.0:** 252 testy automatyczne (API 165, web 87), kontrola typów, build, audyt 0, migracja v10 w teście i na testowej kopii v9, test przeglądarkowy 375×812. Migracja v10 sprawdzona na kopii produkcji przed wdrożeniem i na produkcji po nim. Niezweryfikowane: przeciąganie palcem na iPhonie.
 
-## Wersja 0.8.0 — połączenia i nieukończony element (niewdrożona)
+## Wersja 0.10.0 — zmiana elementu, nazwy treningów, wierny duplikat (niewdrożona)
+
+- Element w dodanej pozycji i w połączeniu można zmienić na inny bez usuwania; zostają wykonania, lądowanie, czas i oznaczenie.
+- Treningi nazywają się „Trening” bez numeru; przytrzymanie na liście pozwala zmienić nazwę jednego (migracja v11).
+- Duplikaty wejść i pozycji zachowują „nieukończony”; nadal bez czasów.
+
+## Wersja 0.9.0 — nieukończony ×N, szablon układu jak wejście (niewdrożona)
+
+- „Nie wyszedł” przy ×N znaczy: nie wyszedł w każdym wykonaniu (np. połączenie ×3 z nieudanym ostatnim elementem to jedna pozycja i 3 nieudane próby). Przy zaznaczaniu na ×N pytanie: we wszystkich czy w jednym (rozdzielenie).
+- Elementy szablonu układu: przytrzymanie zaznacza, „Duplikuj”/„Usuń”, uchwyt zmienia kolejność — w zakładce *Układy* i w „Edytuj szablon” w treningu.
+
+## Wersja 0.8.0 — połączenia i nieukończony element (wdrożona 2026-11-26)
 
 - „Połącz” łączy zaznaczone elementy w połączenie (np. rundak–flik–salto na ścieżce); wiele połączeń w wejściu, każde z liczbą wykonań, czasem i czasami elementów; przestawianie elementów, „Rozłącz”, „Zapisz jako układ”. Działa na każdym sprzęcie.
 - W układzie i połączeniu wybiera się lądowanie ostatniego elementu; wcześniejsze aplikacja ustawia na Siatkę (trampolina, DMT) albo Ścieżkę, z możliwością ręcznej zmiany. Siatki i Ścieżki nie da się przemianować ani usunąć.
 - „Nieukończony” przy elemencie (także w środku układu/połączenia) zamiast przy wejściu; przy ×N rozdzielenie na ×(N−1) i ×1. Statystyki skuteczności liczą oznaczone elementy.
 - Migracja v10 przenosi dotychczasowe nieukończone wejścia na ich ostatni element bez zmiany liczb.
 
-## Wersja 0.7.0 — pozycje w wejściu (niewdrożona)
+## Wersja 0.7.0 — pozycje w wejściu (wdrożona razem z 0.8.0)
 
 - Przytrzymanie pozycji w wejściu zaznacza ją; pasek pozwala ustawić liczbę wykonań (pomija pozycje z czasem), miejsce lądowania (w układzie także elementom), zduplikować na koniec wejścia (bez czasów) i usunąć.
 - Uchwyt po prawej stronie pozycji zmienia kolejność przeciąganiem w obrębie wejścia (biblioteka `@dnd-kit`, także klawiatura).

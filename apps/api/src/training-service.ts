@@ -4,7 +4,7 @@ type SnapshotElement = { sourceElementId?: number | null; code: string; name?: s
 /** 'combo' ("Połączenie"): elements joined in the editor, without a routine template; elements as in a routine. */
 type Activity = {
   kind: 'element' | 'routine' | 'combo'; repetitions: number; executionTypeId?: number | null; executionTypeName?: string;
-  /** A single element that did not work out (always ×1). In a routine or combo the elements carry the flag. */
+  /** A single element that did not work out in each of its executions (×N = N failed attempts). In a routine or combo the elements carry the flag. */
   unfinished?: boolean;
   sourceElementId?: number | null; code?: string; name?: string | null;
   sourceRoutineId?: number | null; sourceRoutineName?: string; sourceTemplateVersion?: number;
@@ -23,7 +23,6 @@ export type TrainingAccess = { includePrivate?: boolean };
 /** Longest accepted time of one execution (10 min); times are stored as whole milliseconds. */
 export const MAX_TIME_MS = 600_000;
 const ONE_EXECUTION_ONLY = 'Czas można wpisać tylko dla pojedynczego wykonania (×1). Rozdziel powtórzenia na osobne pozycje.';
-const UNFINISHED_ONE_EXECUTION = 'Nieukończone może być tylko pojedyncze wykonanie (×1). Rozdziel powtórzenia na osobne pozycje.';
 const KINDS = new Set(['element', 'routine', 'combo']);
 
 function timeValue(value: unknown): number | null {
@@ -112,7 +111,6 @@ export function saveTraining(db: Db, userId: number, input: TrainingInput, train
         if (activity.repetitions !== 1 && (activityTime !== null || elementTimes.some(time => time !== null))) throw new Error(ONE_EXECUTION_ONLY);
         const unfinished = !nested && activity.unfinished === true;
         const elementsUnfinished = nested ? (activity.elements ?? []).map(element => element?.unfinished === true) : [];
-        if ((unfinished || elementsUnfinished.includes(true)) && activity.repetitions !== 1) throw new Error(UNFINISHED_ONE_EXECUTION);
         if (unfinished || elementsUnfinished.includes(true)) entryUnfinished = true;
         const executionName = requiredText(activity.executionTypeName ?? defaultName, 'Miejsce lądowania');
         let matched = activity.kind === 'element';
@@ -151,6 +149,19 @@ export function saveTraining(db: Db, userId: number, input: TrainingInput, train
   return transaction();
 }
 
+/** Longest accepted training name. */
+export const MAX_TRAINING_NAME = 60;
+
+/** Sets the name of the user's own training; an empty name brings back the default ("Trening", stored as NULL). */
+export function renameTraining(db: Db, userId: number, id: number, value: unknown): string | null {
+  if (value !== null && typeof value !== 'string') throw new Error('Nieprawidłowa nazwa treningu.');
+  const name = (value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim() || null;
+  if (name && name.length > MAX_TRAINING_NAME) throw new Error(`Nazwa treningu może mieć najwyżej ${MAX_TRAINING_NAME} znaków.`);
+  const info = db.prepare('UPDATE trainings SET name=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?').run(name, id, userId);
+  if (!info.changes) throw new Error('Nie znaleziono treningu.');
+  return name;
+}
+
 function matchesCurrentSnapshot(db: Db, userId: number, activity: Activity): boolean {
   if (!activity.sourceRoutineId || !activity.elements) return false;
   const items = db.prepare(`SELECT ri.position,COALESCE(e.code,ri.code_snapshot) code,COALESCE(e.name,ri.name_snapshot) name
@@ -161,7 +172,7 @@ function matchesCurrentSnapshot(db: Db, userId: number, activity: Activity): boo
 
 /** Coaches, administrators and bug-report snapshots read without `includePrivate`, so they never see the rating or comment. */
 export function getTraining(db: Db, userId: number, id: number, access: TrainingAccess = {}) {
-  const training = db.prepare(`SELECT id,training_date date,created_at createdAt,updated_at updatedAt${access.includePrivate ? ',rating,comment' : ''} FROM trainings WHERE id=? AND user_id=?`).get(id, userId) as any;
+  const training = db.prepare(`SELECT id,name,training_date date,created_at createdAt,updated_at updatedAt${access.includePrivate ? ',rating,comment' : ''} FROM trainings WHERE id=? AND user_id=?`).get(id, userId) as any;
   if (!training) return null;
   training.entries = db.prepare('SELECT id,position,default_execution_type_id defaultExecutionTypeId,default_execution_type_name defaultExecutionTypeName,apparatus_id apparatusId,apparatus_name apparatusName,unfinished FROM training_entries WHERE training_id=? ORDER BY position').all(id) as any[];
   for (const entry of training.entries) entry.unfinished = Boolean(entry.unfinished);
@@ -202,12 +213,12 @@ export function trainingSummary(db: Db, userId: number, from?: string, to?: stri
   const byCode: Record<string, number> = {};
   // Per element (its id), so variants with the same code (e.g. 40o from the back) stay apart; snapshots without an id: per code.
   const byElement = new Map<string, { key: string; elementId: number | null; code: string; name: string | null; count: number; failed: number; landings: Map<string, number> }>();
-  // An unfinished element (always ×1) is one failed attempt; shown positively as "udane X z Y".
+  // An unfinished element failed in every execution of its position (×3 = three failed attempts); shown positively as "udane X z Y".
   const addElement = (sourceId: number | null, code: string, name: string | null, landing: string, repetitions: number, unfinished: boolean) => {
     const key = sourceId != null ? `e${sourceId}` : `c${code}`;
     const item = byElement.get(key) ?? { key, elementId: sourceId ?? null, code, name, count: 0, failed: 0, landings: new Map<string, number>() };
     item.count += repetitions; item.landings.set(landing, (item.landings.get(landing) ?? 0) + repetitions);
-    if (unfinished) item.failed += 1;
+    if (unfinished) item.failed += repetitions;
     byElement.set(key, item);
   };
   const landingTotals = new Map<string, number>();

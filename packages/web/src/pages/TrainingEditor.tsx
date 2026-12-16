@@ -1,5 +1,7 @@
 import { FormEvent, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { dragAccessibility, moveItem, positionsLabel, useLongPress, verticalOnly } from '../components/sortable';
+import { SlotList } from '../components/SlotList';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { api } from '../api';
@@ -30,14 +32,16 @@ const activityElements = (activity: Activity) => activity.type === 'element' ? a
 export const hasTimes = (activity: Activity) => activity.timeMs != null || !!activity.elements?.some((item) => item.timeMs != null);
 /** The position, or one of its elements, did not work out. */
 export const hasUnfinished = (activity: Activity) => !!activity.unfinished || !!activity.elements?.some((item) => item.unfinished);
-/** A time or an unfinished element belongs to one execution: such a position stays ×1. */
-export const isSingleExecution = (activity: Activity) => hasTimes(activity) || hasUnfinished(activity);
+/** A time belongs to one execution: such a position stays ×1. (An unfinished element at ×N failed in every execution.) */
+export const isSingleExecution = (activity: Activity) => hasTimes(activity);
 /** An entry is unfinished when one of its elements is. */
 export const entryHasUnfinished = (entry: TrainingEntry) => entry.activities.some(hasUnfinished);
 /** An unfinished element before the last one of a routine or combo: allowed, but worth a calm warning. */
 export const unfinishedInMiddle = (activity: Activity) => !!activity.elements?.slice(0, -1).some((item) => item.unfinished);
 const activityCodes = (activity: Activity) => activity.elements?.map((item) => item.code).join(' ') ?? '';
-/** A copy without times or unfinished marks (those belong to one jump). */
+/** A faithful copy, except for the id and the times (a copied time would be a measurement that never happened). */
+const exactCopy = (activity: Activity): Activity => ({ ...activity, id: undefined, timeMs: null, elements: activity.elements?.map((item) => ({ ...item, timeMs: null })) });
+/** A copy for another attempt: also without unfinished marks. */
 const freshCopy = (activity: Activity): Activity => ({ ...activity, id: undefined, timeMs: null, unfinished: false, elements: activity.elements?.map((item) => ({ ...item, timeMs: null, unfinished: false })) });
 
 /** Elements before the last one in a routine or combo land on the net (trampoline, DMT) or the track (tumbling). */
@@ -74,7 +78,7 @@ export function combineActivities(activities: Activity[], indexes: Set<number>, 
 /** "Rozłącz": every element of the combo becomes a single position with the same number of executions. */
 export function splitCombo(activity: Activity): Activity[] {
   return (activity.elements ?? []).map((item) => ({ type: 'element', repetitions: activity.repetitions, elementId: item.elementId, elementCode: item.code, elementName: item.name,
-    executionTypeId: item.executionTypeId, executionTypeName: item.executionTypeName, timeMs: activity.repetitions === 1 ? item.timeMs ?? null : null, unfinished: activity.repetitions === 1 && !!item.unfinished }));
+    executionTypeId: item.executionTypeId, executionTypeName: item.executionTypeName, timeMs: activity.repetitions === 1 ? item.timeMs ?? null : null, unfinished: !!item.unfinished }));
 }
 
 /** "40o ×5" with the last one unfinished becomes ×4 and a separate ×1 (a single element is marked right away). */
@@ -110,9 +114,9 @@ export function isWaitingForTime(candidate: Activity | undefined, current: Activ
   return current.type === 'element' ? candidate.elementCode === current.elementCode : candidate.routineId === current.routineId && candidate.rangeStart === current.rangeStart && candidate.rangeEnd === current.rangeEnd;
 }
 
-/** "40o ×5" with a time becomes five positions ×1, so every execution can have its own time. */
+/** "40o ×5" with a time becomes five positions ×1, so every execution can have its own time. Unfinished at ×5 means five failed attempts, so each keeps the mark. */
 export function splitRepetitions(activity: Activity): Activity[] {
-  return Array.from({ length: activity.repetitions }, (_, index) => index === 0 ? { ...activity, repetitions: 1 } : nextTimedCopy(activity));
+  return Array.from({ length: activity.repetitions }, (_, index) => index === 0 ? { ...activity, repetitions: 1 } : { ...exactCopy(activity), repetitions: 1 });
 }
 
 /** A new entry continues on the apparatus of the previous one; the first entry uses the default (first visible). */
@@ -127,16 +131,16 @@ export function routinesForApparatus(routines: Routine[], apparatusId: string | 
   return routines.filter((routine) => !routine.apparatusId || !apparatusId || routine.apparatusId === apparatusId);
 }
 
-/** Copies of the chosen entries, added as the newest ones, in their original order. Times and unfinished marks are not copied: they belong to one jump. */
+/** Copies of the chosen entries, added as the newest ones, in their original order; everything but the times is the same, also unfinished marks. */
 export function duplicateEntries(entries: TrainingEntry[], keys: Set<string>, newKey: () => string): TrainingEntry[] {
   const copies = entries.filter((entry) => keys.has(entry.clientKey!)).map((entry): TrainingEntry => ({
-    ...entry, id: undefined, clientKey: newKey(), unfinished: undefined,
-    activities: entry.activities.map(freshCopy),
+    ...entry, id: undefined, clientKey: newKey(),
+    activities: entry.activities.map(exactCopy),
   }));
   return [...entries, ...copies];
 }
 
-/** Several positions of one entry get the same number of executions. A position with a time or an unfinished element is one execution, so it is skipped. */
+/** Several positions of one entry get the same number of executions. A position with a time is one execution, so it is skipped. */
 export function setRepetitions(activities: Activity[], indexes: Set<number>, repetitions: number) {
   let skipped = 0;
   const next = activities.map((activity, index) => {
@@ -155,62 +159,28 @@ export function setLanding(activities: Activity[], indexes: Set<number>, landing
   } : activity);
 }
 
-/** Copies of the chosen positions go to the end of the entry (the latest jumps), in their order, without ids, times or unfinished marks. */
+/** Copies of the chosen positions go to the end of the entry (the latest jumps), in their order, without ids and times. */
 export function duplicateActivities(activities: Activity[], indexes: Set<number>): Activity[] {
-  const copies = activities.filter((_, index) => indexes.has(index)).map(freshCopy);
+  const copies = activities.filter((_, index) => indexes.has(index)).map(exactCopy);
   return [...activities, ...copies];
+}
+
+/**
+ * Another element in the same position (or at `elementIndex` of a combo). Executions, landing, time and the
+ * unfinished mark stay. A routine execution is a copy of its template, so its elements are not replaced.
+ */
+export function replaceElement(activity: Activity, element: Pick<ElementItem, 'id' | 'code' | 'name'>, elementIndex?: number): Activity {
+  if (activity.type === 'element') return { ...activity, elementId: element.id, elementCode: element.code, elementName: element.name };
+  if (activity.type !== 'combo' || elementIndex === undefined) return activity;
+  return { ...activity, elements: activity.elements?.map((item, index) => index === elementIndex ? { ...item, elementId: element.id, code: element.code, name: element.name } : item) };
 }
 
 export function removeActivities(activities: Activity[], indexes: Set<number>): Activity[] {
   return activities.filter((_, index) => !indexes.has(index));
 }
 
-/** Drag and drop inside one entry: the position at `from` lands at `to`, the rest keeps its order. */
-export function moveActivity<T>(activities: T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= activities.length || to >= activities.length) return activities;
-  const next = [...activities];
-  const [moved] = next.splice(from, 1);
-  next.splice(to, 0, moved!);
-  return next;
-}
-
-/** Long press (about half a second) without moving the finger; a following click is swallowed. */
-function useLongPress(onLongPress: (key: string) => void) {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const fired = useRef(false);
-  const cancel = () => { clearTimeout(timer.current); start.current = null; };
-  return {
-    handlers: (key: string) => ({
-      onPointerDown: (event: React.PointerEvent) => { fired.current = false; start.current = { x: event.clientX, y: event.clientY }; clearTimeout(timer.current); timer.current = setTimeout(() => { fired.current = true; navigator.vibrate?.(15); onLongPress(key); }, 500); },
-      onPointerMove: (event: React.PointerEvent) => { if (start.current && Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 10) cancel(); },
-      onPointerUp: cancel, onPointerLeave: cancel, onPointerCancel: cancel,
-      onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
-    }),
-    /** True once after a long press: the click that ends it must not also toggle the entry. */
-    consumed: () => { const value = fired.current; fired.current = false; return value; },
-  };
-}
-
-/** "1 pozycję", "3 pozycje", "5 pozycji" (as the object of a sentence). */
-function positionsLabel(count: number) {
-  const lastTwoDigits = count % 100; const lastDigit = count % 10;
-  if (count === 1) return '1 pozycję';
-  if (lastDigit >= 2 && lastDigit <= 4 && !(lastTwoDigits >= 12 && lastTwoDigits <= 14)) return `${count} pozycje`;
-  return `${count} pozycji`;
-}
-
-/** Positions move only up and down, inside their own entry. */
-const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
-const dragAccessibility = {
-  screenReaderInstructions: { draggable: 'Aby przenieść pozycję, naciśnij spację lub Enter. Strzałkami w górę i w dół wybierzesz nowe miejsce, spacją lub Enterem je zatwierdzisz, a klawiszem Escape anulujesz.' },
-  announcements: {
-    onDragStart: () => 'Podniesiono pozycję.',
-    onDragOver: ({ over }: { over: unknown }) => over ? 'Pozycja nad nowym miejscem.' : 'Pozycja poza listą.',
-    onDragEnd: ({ over }: { over: unknown }) => over ? 'Pozycja przeniesiona.' : 'Pozycja wróciła na swoje miejsce.',
-    onDragCancel: () => 'Przenoszenie anulowane.',
-  },
-};
+/** Drag and drop inside one entry (also elements inside a combo). */
+export const moveActivity = moveItem;
 
 /** One row of an entry: the position itself and, when the order can change, a handle to drag it by. */
 function SortableActivity({ id, draggable, children }: { id: string; draggable: boolean; children: ReactNode }) {
@@ -247,6 +217,8 @@ export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { i
   const [message, setMessage] = useState('');
   const [picker, setPicker] = useState<{ entryIndex: number; type?: 'element' | 'routine' } | null>(null);
   const [editingActivity, setEditingActivity] = useState<EditingActivity | null>(null);
+  // "Zmień element": picks another element for the position open in the editor (elementIndex: inside a combo).
+  const [replacing, setReplacing] = useState<{ elementIndex?: number } | null>(null);
   const [showExitDialog, setShowExitDialog] = useState(false);
   const [visibleEntryCount, setVisibleEntryCount] = useState(5);
   // Selection mode (long press on an entry header): delete or duplicate several entries at once.
@@ -305,7 +277,7 @@ export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { i
     if (bulk.kind === 'repetitions') {
       const result = setRepetitions(activities, indexes, bulk.value);
       updateEntry(selectedEntryIndex, (entry) => ({ ...entry, activities: result.activities }));
-      if (result.skipped) setMessage(`Pominięto ${positionsLabel(result.skipped)} z czasem lub nieukończonym elementem — to pojedyncze wykonania.`);
+      if (result.skipped) setMessage(`Pominięto ${positionsLabel(result.skipped)} z czasem — pozycja z czasem to jedno wykonanie.`);
     } else if (bulk.kind === 'landing') {
       const type = sources.data?.executionTypes.find((item) => item.id === bulk.id); if (!type) return;
       updateEntry(selectedEntryIndex, (entry) => ({ ...entry, activities: setLanding(entry.activities, indexes, type) }));
@@ -493,7 +465,7 @@ export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { i
       const untimed = selected.find((activity) => !isSingleExecution(activity));
       return <div className="sticky-save selection-bar activity-selection"><span><strong>{activitySelection.indexes.size}</strong> zaznaczone · wejście {selectedEntryIndex + 1}</span><div>
         <button className="button secondary" onClick={() => setActivitySelection(null)}>Anuluj</button>
-        <button className="button secondary" disabled={!untimed} title={untimed ? undefined : 'Pozycje z czasem lub nieukończonym elementem to pojedyncze wykonania'} onClick={() => untimed && setBulk({ kind: 'repetitions', value: untimed.repetitions })}>Wykonania</button>
+        <button className="button secondary" disabled={!untimed} title={untimed ? undefined : 'Pozycje z czasem to pojedyncze wykonania'} onClick={() => untimed && setBulk({ kind: 'repetitions', value: untimed.repetitions })}>Wykonania</button>
         <button className="button secondary" onClick={() => setBulk({ kind: 'landing', id: landingOptions.find((type) => type.id === selected[0]?.executionTypeId)?.id ?? landingOptions[0]?.id ?? '' })}>Lądowanie</button>
         <button className="button secondary" disabled={selected.length < 2 || selected.some((activity) => activity.type === 'routine')} title={selected.some((activity) => activity.type === 'routine') ? 'Układu nie można połączyć z innymi pozycjami' : undefined} onClick={combineSelected}>Połącz</button>
         <button className="button secondary" onClick={duplicateSelectedActivities}>Duplikuj</button>
@@ -507,7 +479,7 @@ export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { i
     {bulk && activitySelection && (() => {
       const count = activitySelection.indexes.size;
       if (bulk.kind === 'delete') return <ConfirmDialog title={count === 1 ? 'Usunąć pozycję?' : `Usunąć ${positionsLabel(count)}?`} confirmLabel="Tak, usuń" onCancel={() => setBulk(null)} onConfirm={applyBulk}><p>Zaznaczone pozycje znikną z wejścia {selectedEntryIndex + 1}. Zmiana zapisze się po kliknięciu „Zapisz”.</p></ConfirmDialog>;
-      if (bulk.kind === 'repetitions') return <ConfirmDialog title="Liczba wykonań" confirmLabel="Ustaw" cancelLabel="Anuluj" onCancel={() => setBulk(null)} onConfirm={applyBulk}><p>Dla zaznaczonych pozycji ({count}). Pozycje z czasem lub nieukończonym elementem zostaną bez zmian.</p><Counter value={bulk.value} label="Liczba wykonań zaznaczonych pozycji" onChange={(value) => setBulk({ kind: 'repetitions', value })}/></ConfirmDialog>;
+      if (bulk.kind === 'repetitions') return <ConfirmDialog title="Liczba wykonań" confirmLabel="Ustaw" cancelLabel="Anuluj" onCancel={() => setBulk(null)} onConfirm={applyBulk}><p>Dla zaznaczonych pozycji ({count}). Pozycje z czasem zostaną bez zmian.</p><Counter value={bulk.value} label="Liczba wykonań zaznaczonych pozycji" onChange={(value) => setBulk({ kind: 'repetitions', value })}/></ConfirmDialog>;
       return <ConfirmDialog title="Miejsce lądowania" confirmLabel="Ustaw" cancelLabel="Anuluj" onCancel={() => setBulk(null)} onConfirm={applyBulk}><p>Dla zaznaczonych pozycji ({count}); w układach i połączeniach — dla ostatniego elementu.</p><label className="bulk-landing"><span className="sr-only">Miejsce lądowania</span><select value={bulk.id} onChange={(event) => setBulk({ kind: 'landing', id: event.target.value })}>{landingOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label></ConfirmDialog>;
     })()}
     {picker?.type === 'element' && <ElementPicker entryNumber={picker.entryIndex + 1} catalog={catalogOfEntry(entries[picker.entryIndex])} showCatalog={multipleApparatus} elements={elementsOfCatalog(sources.data!.elements, catalogOfEntry(entries[picker.entryIndex]))} onCreated={(element) => sources.setData({ ...sources.data!, elements: [...sources.data!.elements, element] })} onPick={(element) => addElement(picker.entryIndex, element)} onClose={() => setPicker(null)}/>}
@@ -524,18 +496,24 @@ export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { i
       onClose={() => setEditingActivity(null)}
       onDelete={() => { updateEntry(editingActivity.entryIndex, (entry) => ({ ...entry, activities: entry.activities.filter((_, i) => i !== editingActivity.activityIndex) })); setEditingActivity(null); }}
       onChange={(activity) => { updateEntry(editingActivity.entryIndex, (entry) => ({ ...entry, activities: entry.activities.map((item, i) => i === editingActivity.activityIndex ? activity : item) })); }}
+      onPickElement={(elementIndex) => setReplacing({ elementIndex })}
       onSplit={() => splitActivity(editingActivity)}
       onAddNextTimed={() => addNextTimed(editingActivity)}
       onSplitUnfinished={(elementIndex) => splitUnfinished(editingActivity, elementIndex)}
       onSplitCombo={() => splitComboAt(editingActivity)}
       onSaveAsRoutine={(name) => saveComboAsRoutine(editingActivity, name)}
     />}
+    {replacing && editingActivity && (() => {
+      const { entryIndex, activityIndex } = editingActivity; const entry = entries[entryIndex]; const activity = entry?.activities[activityIndex]; if (!activity) return null;
+      const current = replacing.elementIndex === undefined ? activity.elementCode : activity.elements?.[replacing.elementIndex]?.code;
+      return <ElementPicker entryNumber={entryIndex + 1} replacedCode={current} catalog={catalogOfEntry(entry)} showCatalog={multipleApparatus} elements={elementsOfCatalog(sources.data!.elements, catalogOfEntry(entry))} onCreated={(element) => sources.setData({ ...sources.data!, elements: [...sources.data!.elements, element] })} onPick={(element) => { replaceActivity(entryIndex, activityIndex, [replaceElement(activity, element, replacing.elementIndex)]); setReplacing(null); }} onClose={() => setReplacing(null)}/>;
+    })()}
     {showExitDialog && <div className="modal-backdrop above"><section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="exit-title"><h2 id="exit-title">Zapisać trening?</h2><p>Masz niezapisane zmiany. Możesz je zapisać, odrzucić albo zostać w formularzu.</p><div><button className="button primary" disabled={saving} onClick={() => void save()}>{saving ? 'Zapisuję…' : 'Zapisz'}</button><button className="button danger" onClick={() => { setShowExitDialog(false); setGlobalDirty(false); onBack(); }}>Odrzuć</button><button className="button secondary" onClick={() => setShowExitDialog(false)}>Zostań</button></div></section></div>}
     {message && (() => { const calm = ['Zapisano', 'Zduplikowano', 'Pominięto', 'Połączono', 'Rozłączono'].some((prefix) => message.startsWith(prefix)); return <Toast message={message} kind={calm ? 'success' : 'error'} autoHideMs={message === 'Zapisano.' ? 3000 : calm ? 6000 : undefined} onClose={() => setMessage('')}/>; })()}
   </div>;
 }
 
-function ElementPicker({ entryNumber, catalog, showCatalog, elements, onCreated, onPick, onClose }: { entryNumber: number; catalog: Catalog; showCatalog: boolean; elements: ElementItem[]; onCreated: (element: ElementItem) => void; onPick: (element: ElementItem) => void; onClose: () => void }) {
+function ElementPicker({ entryNumber, replacedCode, catalog, showCatalog, elements, onCreated, onPick, onClose }: { entryNumber: number; replacedCode?: string; catalog: Catalog; showCatalog: boolean; elements: ElementItem[]; onCreated: (element: ElementItem) => void; onPick: (element: ElementItem) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
@@ -553,7 +531,7 @@ function ElementPicker({ entryNumber, catalog, showCatalog, elements, onCreated,
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Nie udało się dodać elementu.'); }
     finally { setSaving(false); }
   }
-  return <div className="modal-backdrop above"><section className="sheet picker"><PageHeader title={creating ? 'Nowy element' : 'Dodaj element'} eyebrow={`Wejście ${entryNumber}${showCatalog ? ` · ${catalogNames[catalog]}` : ''}`} onBack={creating ? () => setCreating(false) : onClose}/>{creating ? <form className="form-stack" onSubmit={create}><p className="picker-return">Po zapisaniu wrócisz do wyboru elementu w tym wejściu.</p><label>Kod elementu<input autoFocus required value={query} onChange={(e) => setQuery(e.target.value)} placeholder={catalog === 'tumbling' ? 'np. 00/' : 'np. 41o'}/></label><CodeHint code={query} catalog={catalog}/><label>Nazwa <span className="optional">opcjonalnie</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="np. Barani"/></label><label className="check-row"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)}/><span><strong>Dodaj do ulubionych</strong></span></label>{error && <p className="form-error">{error}</p>}<button className="button primary full" disabled={saving}>{saving ? 'Dodaję…' : 'Dodaj i wróć'}</button>{confirmCode && <ConfirmDialog title="Niepoprawny kod" confirmLabel="Tak, dodaj" onCancel={() => setConfirmCode(false)} onConfirm={() => void create(undefined, true)}><NonStandardCodeText code={query} catalog={catalog}/></ConfirmDialog>}</form> : <><div className="search"><Icon name="search"/><input placeholder="Wpisz kod lub nazwę" value={query} onChange={(e) => setQuery(e.target.value)}/></div><ElementFilterControls value={filters} onChange={setFilters} catalog={catalog}/><button className="button secondary full picker-create" onClick={() => setCreating(true)}><Icon name="plus"/> Dodaj nowy element{query ? ` „${query}”` : ''}</button><div className="pick-list">{list.map((item) => <button key={item.id} onClick={() => onPick(item)}><strong>{item.code}</strong><span>{elementLabel(item)}</span>{item.favorite && <b>★</b>}</button>)}</div>{!list.length && <p className="picker-empty">Nie ma takiego elementu. Zmień filtry albo dodaj go tutaj bez utraty treningu.</p>}</>}</section></div>;
+  return <div className="modal-backdrop above"><section className="sheet picker"><PageHeader title={creating ? 'Nowy element' : replacedCode ? 'Zmień element' : 'Dodaj element'} eyebrow={`Wejście ${entryNumber}${replacedCode ? ` · zamiast ${replacedCode}` : ''}${showCatalog ? ` · ${catalogNames[catalog]}` : ''}`} onBack={creating ? () => setCreating(false) : onClose}/>{creating ? <form className="form-stack" onSubmit={create}><p className="picker-return">Po zapisaniu wrócisz do wyboru elementu w tym wejściu.</p><label>Kod elementu<input autoFocus required value={query} onChange={(e) => setQuery(e.target.value)} placeholder={catalog === 'tumbling' ? 'np. 00/' : 'np. 41o'}/></label><CodeHint code={query} catalog={catalog}/><label>Nazwa <span className="optional">opcjonalnie</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="np. Barani"/></label><label className="check-row"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)}/><span><strong>Dodaj do ulubionych</strong></span></label>{error && <p className="form-error">{error}</p>}<button className="button primary full" disabled={saving}>{saving ? 'Dodaję…' : 'Dodaj i wróć'}</button>{confirmCode && <ConfirmDialog title="Niepoprawny kod" confirmLabel="Tak, dodaj" onCancel={() => setConfirmCode(false)} onConfirm={() => void create(undefined, true)}><NonStandardCodeText code={query} catalog={catalog}/></ConfirmDialog>}</form> : <><div className="search"><Icon name="search"/><input placeholder="Wpisz kod lub nazwę" value={query} onChange={(e) => setQuery(e.target.value)}/></div><ElementFilterControls value={filters} onChange={setFilters} catalog={catalog}/><button className="button secondary full picker-create" onClick={() => setCreating(true)}><Icon name="plus"/> Dodaj nowy element{query ? ` „${query}”` : ''}</button><div className="pick-list">{list.map((item) => <button key={item.id} onClick={() => onPick(item)}><strong>{item.code}</strong><span>{elementLabel(item)}</span>{item.favorite && <b>★</b>}</button>)}</div>{!list.length && <p className="picker-empty">Nie ma takiego elementu. Zmień filtry albo dodaj go tutaj bez utraty treningu.</p>}</>}</section></div>;
 }
 
 function RoutinePicker({ entryNumber, catalog, apparatusName, routines, elements, onRoutineUpdated, onPick, onClose }: { entryNumber: number; catalog: Catalog; apparatusName?: string; routines: Routine[]; elements: ElementItem[]; onRoutineUpdated: (routine: Routine) => void; onPick: (routine: Routine, start: number, end: number) => void; onClose: () => void }) {
@@ -577,7 +555,6 @@ function RoutinePicker({ entryNumber, catalog, apparatusName, routines, elements
     slotPicker >= next.length ? next.push(slot) : next.splice(slotPicker, 1, slot);
     setEditSlots(next.map((item, index) => ({ ...item, position: index + 1 }))); setSlotPicker(null); setElementQuery('');
   }
-  function moveSlot(index: number, direction: -1 | 1) { const target = index + direction; if (target < 0 || target >= editSlots.length) return; const next = [...editSlots]; [next[index], next[target]] = [next[target], next[index]]; setEditSlots(next.map((slot, position) => ({ ...slot, position: position + 1 }))); }
   async function saveTemplate(event: FormEvent) {
     event.preventDefault(); if (!selected || !editSlots.length) return; setSaving(true); setError('');
     try { const updated = await api.updateRoutine(selected.id, { name: editName, slots: editSlots }); onRoutineUpdated(updated); setSelected(updated); setStart(1); setEnd(updated.slots.length); setEditing(false); }
@@ -587,7 +564,7 @@ function RoutinePicker({ entryNumber, catalog, apparatusName, routines, elements
   const choices = filterElementChoices(elementsOfCatalog(elements, catalog), elementQuery, filters);
   return <div className="modal-backdrop above"><section className="sheet picker">
     {slotPicker !== null ? <><PageHeader title="Wybierz element" eyebrow={`Edycja · ${editName}`} onBack={() => setSlotPicker(null)}/><div className="search"><Icon name="search"/><input placeholder="Kod lub nazwa" value={elementQuery} onChange={(event) => setElementQuery(event.target.value)}/></div><ElementFilterControls value={filters} onChange={setFilters} catalog={catalog}/><div className="pick-list">{choices.map((element) => <button key={element.id} onClick={() => chooseElement(element)}><strong>{element.code}</strong><span>{elementLabel(element)}</span>{element.favorite && <b>★</b>}</button>)}</div>{!choices.length && <p className="picker-empty">Brak elementów pasujących do wyszukiwania i filtrów.</p>}</>
-      : editing ? <><PageHeader title="Edytuj szablon" eyebrow="Zmiana nie ruszy dawnych treningów" onBack={() => setEditing(false)}/><form className="form-stack" onSubmit={saveTemplate}><label>Nazwa układu<input value={editName} onChange={(event) => setEditName(event.target.value)} required/></label><div className="field-label"><span>Elementy układu</span><small>{editSlots.length}</small></div><div className="slot-list">{editSlots.map((slot, index) => <div className="slot" key={`${slot.elementId}-${index}`}><span className="slot-number">{index + 1}</span><button type="button" className="slot-main" onClick={() => setSlotPicker(index)}><strong>{slot.code}</strong><small>{slot.name || 'Bez nazwy'}</small></button><div className="slot-actions"><button type="button" disabled={index === 0} onClick={() => moveSlot(index, -1)}>↑</button><button type="button" disabled={index === editSlots.length - 1} onClick={() => moveSlot(index, 1)}>↓</button><button type="button" onClick={() => setEditSlots(editSlots.filter((_, itemIndex) => itemIndex !== index).map((item, position) => ({ ...item, position: position + 1 })))}>×</button></div></div>)}<button type="button" className="add-slot" onClick={() => setSlotPicker(editSlots.length)}><Icon name="plus"/> Dodaj element</button></div><p className="hint">Zapis zmieni bieżący szablon i jego przyszłe użycia. Wcześniejsze treningi zachowają własne migawki.</p>{error && <p className="form-error">{error}</p>}<button className="button primary full" disabled={saving || !editSlots.length}>{saving ? 'Zapisuję…' : 'Zapisz szablon'}</button></form></>
+      : editing ? <><PageHeader title="Edytuj szablon" eyebrow="Zmiana nie ruszy dawnych treningów" onBack={() => setEditing(false)}/><form className="form-stack" onSubmit={saveTemplate}><label>Nazwa układu<input value={editName} onChange={(event) => setEditName(event.target.value)} required/></label><div className="field-label"><span>Elementy układu</span><small>{editSlots.length}</small></div><SlotList slots={editSlots} duplicateIds={new Set(editSlots.map((slot) => slot.elementId).filter((id, index, all) => id && all.indexOf(id) !== index))} onPick={setSlotPicker} onChange={setEditSlots} describe={(slot) => ({ code: slot.code ?? '—', name: slot.name || 'Bez nazwy' })}/><p className="hint">Zapis zmieni bieżący szablon i jego przyszłe użycia. Wcześniejsze treningi zachowają własne migawki.</p>{error && <p className="form-error">{error}</p>}<button className="button primary full" disabled={saving || !editSlots.length}>{saving ? 'Zapisuję…' : 'Zapisz szablon'}</button></form></>
       : !selected ? <><PageHeader title="Dodaj układ" eyebrow={`Wejście ${entryNumber}`} onBack={onClose}/><div className="search"><Icon name="search"/><input placeholder="Nazwa lub kod w układzie" value={query} onChange={(event) => setQuery(event.target.value)}/></div><div className="pick-list routines">{listedRoutines.map((routine) => <button key={routine.id} onClick={() => { setSelected(routine); setStart(1); setEnd(routine.slots.length); }}><strong>{routine.name}</strong><span>{routine.slots.length} elementów · {routine.slots.map((slot) => slot.code).join(' · ')}</span><i>›</i></button>)}{!listedRoutines.length && <p className="picker-empty">{!routines.length && apparatusName ? `Nie masz układów na sprzęt „${apparatusName}”. Utwórz go w zakładce Układy.` : 'Nie znaleziono układu.'}</p>}</div></>
       : <><PageHeader title="Dodaj układ" eyebrow={`Wejście ${entryNumber}`} onBack={() => setSelected(undefined)}/><div className="range-picker"><div className="template-heading"><div><span className="kicker">{selected.name}</span><h2>Wybierz zakres</h2></div><button className="button secondary compact" onClick={beginEdit}>Edytuj szablon</button></div><div className="range-fields"><label>Od<select value={start} onChange={(event) => { const value = Number(event.target.value); setStart(value); setEnd(Math.max(end, value)); }}>{selected.slots.map((_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}</select></label><span>—</span><label>Do<select value={end} onChange={(event) => setEnd(Number(event.target.value))}>{selected.slots.map((_, index) => index + 1 >= start && <option key={index} value={index + 1}>{index + 1}</option>)}</select></label></div><div className="routine-preview selected">{selected.slots.slice(start - 1, end).map((slot, index) => <span key={index}><small>{start + index}</small>{slot.code}</span>)}</div><button className="button primary full" onClick={() => onPick(selected, start, end)}>{start === 1 && end === selected.slots.length ? 'Dodaj cały układ' : `Dodaj fragment ${start}–${end}`}</button></div></>}
   </section></div>;
@@ -633,20 +610,19 @@ function SortableElementRow({ id, draggable, children }: { id: string; draggable
   </div>;
 }
 
-function ActivityEditor({ entryNumber, activity, routines, executionTypes, middleLanding, tracksTime, focusTime, onClose, onDelete, onChange, onSplit, onAddNextTimed, onSplitUnfinished, onSplitCombo, onSaveAsRoutine }: { entryNumber: number; activity: Activity; routines: Routine[]; executionTypes: ExecutionType[]; middleLanding?: ExecutionType; tracksTime: boolean; focusTime: boolean; onClose: () => void; onDelete: () => void; onChange: (activity: Activity) => void; onSplit: () => void; onAddNextTimed: () => void; onSplitUnfinished: (elementIndex?: number) => void; onSplitCombo: () => void; onSaveAsRoutine: (name: string) => Promise<void> }) {
+function ActivityEditor({ entryNumber, activity, routines, executionTypes, middleLanding, tracksTime, focusTime, onClose, onDelete, onChange, onPickElement, onSplit, onAddNextTimed, onSplitUnfinished, onSplitCombo, onSaveAsRoutine }: { entryNumber: number; activity: Activity; routines: Routine[]; executionTypes: ExecutionType[]; middleLanding?: ExecutionType; tracksTime: boolean; focusTime: boolean; onClose: () => void; onDelete: () => void; onChange: (activity: Activity) => void; onPickElement: (elementIndex?: number) => void; onSplit: () => void; onAddNextTimed: () => void; onSplitUnfinished: (elementIndex?: number) => void; onSplitCombo: () => void; onSaveAsRoutine: (name: string) => Promise<void> }) {
   const currentRoutine = activity.type === 'routine' ? routines.find((routine) => routine.id === activity.routineId) : undefined;
   const canResize = activity.type === 'routine' && currentRoutine && activity.sourceTemplateVersion != null && currentRoutine.templateVersion === activity.sourceTemplateVersion;
   const [showTime, setShowTime] = useState(activity.timeMs != null || focusTime);
   const [showElementTimes, setShowElementTimes] = useState(!!activity.elements?.some((item) => item.timeMs != null));
   const [askSplit, setAskSplit] = useState<'time' | 'elements' | null>(null);
-  // Unfinished is one execution: at ×N it first asks to split off one (the element itself or element k of a routine/combo).
+  // At ×N it asks: did it fail every time (keep ×N), or only once (split off one ×1)?
   const [askUnfinished, setAskUnfinished] = useState<'self' | number | null>(null);
   const [routineName, setRoutineName] = useState<string | null>(null);
   const [routineSaving, setRoutineSaving] = useState(false);
   const [routineError, setRoutineError] = useState('');
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const timed = hasTimes(activity);
-  const single = isSingleExecution(activity);
   const nested = activity.type !== 'element';
   const lastLanding = { id: activity.executionTypeId ?? '', name: activity.executionTypeName };
   function changeRange(start: number, end: number) {
@@ -698,15 +674,15 @@ function ActivityEditor({ entryNumber, activity, routines, executionTypes, middl
   const whole = activity.type === 'combo' ? 'połączenia' : 'układu';
   const unfinishedPromptName = askUnfinished === null || askUnfinished === 'self' ? name : activity.elements?.[askUnfinished]?.code;
   return <div className="modal-backdrop above"><section className="sheet"><PageHeader title="Edytuj wykonanie" eyebrow={`Wejście ${entryNumber}`} onBack={onClose}/><div className="activity-editor">
-    <div className="activity-title"><span className={`activity-kind ${activity.type}`}>{kindLetter(activity)}</span><div><strong>{name}</strong><small>{activity.type === 'routine' ? `W tym wykonaniu: ${activity.elements?.map((item) => item.code).join(' · ')}` : activity.type === 'combo' ? activity.elements?.map((item) => item.code).join(' · ') : activity.elementName || 'Pojedynczy element'}</small></div></div>
+    <div className="activity-title"><span className={`activity-kind ${activity.type}`}>{kindLetter(activity)}</span><div><strong>{name}</strong><small>{activity.type === 'routine' ? `W tym wykonaniu: ${activity.elements?.map((item) => item.code).join(' · ')}` : activity.type === 'combo' ? activity.elements?.map((item) => item.code).join(' · ') : activity.elementName || 'Pojedynczy element'}</small></div>{activity.type === 'element' && <button className="button secondary compact" onClick={() => onPickElement()}>Zmień element</button>}</div>
     <div className="field-label"><span>Liczba powtórzeń</span></div>
-    <Counter value={activity.repetitions} disabled={single} onChange={(repetitions) => onChange({ ...activity, repetitions })}/>
-    {timed ? <p className="hint">Pozycja z czasem to jedno wykonanie. Kolejne wykonanie na czas dodasz przyciskiem poniżej.</p>
-      : single && <p className="hint">Pozycja z nieukończonym elementem to jedno wykonanie. Udane powtórzenia zapisz jako osobną pozycję.</p>}
+    <Counter value={activity.repetitions} disabled={timed} onChange={(repetitions) => onChange({ ...activity, repetitions })}/>
+    {timed && <p className="hint">Pozycja z czasem to jedno wykonanie. Kolejne wykonanie na czas dodasz przyciskiem poniżej.</p>}
+    {!timed && hasUnfinished(activity) && activity.repetitions > 1 && <p className="hint">{activity.type === 'element' ? `Nie wyszedł w każdym z ${activity.repetitions} wykonań.` : `Zaznaczone elementy nie wyszły w każdym z ${activity.repetitions} wykonań; pozostałe liczą się jako wykonane.`}</p>}
 
     {askUnfinished !== null && <div className="split-prompt" role="alertdialog" aria-label="Rozdzielenie powtórzeń">
-      <p>Nieukończone jest jedno wykonanie. Rozdzielić „{name} ×{activity.repetitions}” na ×{activity.repetitions - 1} i osobne ×1{askUnfinished === 'self' ? ' nieukończone' : `, w którym nie wyszedł ${unfinishedPromptName}`}?</p>
-      <div><button className="button primary" onClick={() => onSplitUnfinished(askUnfinished === 'self' ? undefined : askUnfinished)}>Rozdziel</button><button className="button secondary" onClick={() => setAskUnfinished(null)}>Anuluj</button></div>
+      <p>{askUnfinished === 'self' ? `„${name}” nie wyszedł` : `${unfinishedPromptName} nie wyszedł`} we wszystkich {activity.repetitions} wykonaniach czy tylko w jednym?</p>
+      <div className="unfinished-choice"><button className="button primary" onClick={() => { const target = askUnfinished; setAskUnfinished(null); if (target === 'self') onChange({ ...activity, unfinished: true }); else onChange({ ...activity, elements: activity.elements?.map((item, index) => index === target ? { ...item, unfinished: true } : item) }); }}>We wszystkich (×{activity.repetitions})</button><button className="button secondary" onClick={() => onSplitUnfinished(askUnfinished === 'self' ? undefined : askUnfinished)}>W jednym: rozdziel na ×{activity.repetitions - 1} i ×1</button><button className="button secondary" onClick={() => setAskUnfinished(null)}>Anuluj</button></div>
     </div>}
     {activity.type === 'element' && <label className="check-row unfinished-row"><input type="checkbox" checked={!!activity.unfinished} onChange={(event) => setUnfinished('self', event.target.checked)}/><span><strong>Nieukończony</strong><small>Ten skok nie wyszedł — liczy się jako jedna nieudana próba.</small></span></label>}
 
@@ -727,11 +703,12 @@ function ActivityEditor({ entryNumber, activity, routines, executionTypes, middl
     {activity.type === 'routine' && (canResize ? <div className="routine-count-editor"><div className="field-label"><span>Wykonany fragment układu</span><small>{activity.elements?.length ?? 0} z {currentRoutine.slots.length} elementów</small></div><div className="range-fields"><label>Od<select value={rangeStart} onChange={(event) => { const value = Number(event.target.value); changeRange(value, Math.max(rangeEnd, value)); }}>{currentRoutine.slots.map((_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}</select></label><span>—</span><label>Do<select value={rangeEnd} onChange={(event) => changeRange(rangeStart, Number(event.target.value))}>{currentRoutine.slots.map((_, index) => index + 1 >= rangeStart && <option key={index} value={index + 1}>{index + 1}</option>)}</select></label></div></div> : <p className="form-warning">Nie można tutaj zmienić liczby elementów, ponieważ źródłowy układ został usunięty albo od czasu tego wykonania zmieniono jego szablon. Jeśli zapis ma mieć inny skład, usuń tę czynność i dodaj wykonane elementy pojedynczo.</p>)}
     <label>{nested ? 'Lądowanie ostatniego elementu' : 'Miejsce lądowania'}<select value={activity.executionTypeId} onChange={(event) => nested ? setLastLanding(event.target.value) : (() => { const type = executionTypes.find((item) => item.id === event.target.value)!; onChange({ ...activity, executionTypeId: type.id, executionTypeName: type.name }); })()}><option value="" disabled>Wybierz</option>{executionTypes.map((type) => <option value={type.id} key={type.id}>{type.name}</option>)}</select><small>{nested ? `Elementy przed ostatnim lądują na „${middleLanding?.name ?? 'Siatka'}”. Poniżej możesz to zmienić dla wybranego elementu.` : 'Domyślnie takie jak w wejściu.'}</small></label>
     {nested && unfinishedInMiddle(activity) && <p className="hint warn">Nieukończony element jest w środku {whole}. Zapis przejdzie — kolejne elementy liczą się jako wykonane.</p>}
-    {nested && <div className={`snapshot-elements ${showElementTimes ? 'with-times' : ''}`}><div className="field-label"><span>{showElementTimes ? 'Lądowanie i czas każdego elementu' : 'Gdzie lądował każdy element?'}</span>{activity.type === 'combo' && (activity.elements?.length ?? 0) > 1 && <small>uchwytem zmienisz kolejność</small>}</div>
+    {nested && <div className={`snapshot-elements ${showElementTimes ? 'with-times' : ''}`}><div className="field-label"><span>{showElementTimes ? 'Lądowanie i czas każdego elementu' : 'Gdzie lądował każdy element?'}</span>{activity.type === 'combo' && (activity.elements?.length ?? 0) > 1 && <small>dotknij kodu, aby zmienić element · uchwytem zmienisz kolejność</small>}</div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} accessibility={dragAccessibility} onDragEnd={reorderElements}>
       <SortableContext items={(activity.elements ?? []).map((_, index) => `el-${index}`)} strategy={verticalListSortingStrategy}>
       {activity.elements?.map((element, index) => <SortableElementRow key={`el-${index}`} id={`el-${index}`} draggable={activity.type === 'combo' && activity.elements!.length > 1}>
-        <strong className={element.unfinished ? 'unfinished' : ''}>{activity.type === 'combo' ? index + 1 : (activity.rangeStart ?? 1) + index}. {element.code}</strong>
+        {activity.type === 'combo' ? <button type="button" className={`element-change ${element.unfinished ? 'unfinished' : ''}`} aria-label={`Zmień element ${index + 1}: ${element.code}`} onClick={() => onPickElement(index)}>{index + 1}. <span>{element.code}</span></button>
+          : <strong className={element.unfinished ? 'unfinished' : ''}>{(activity.rangeStart ?? 1) + index}. {element.code}</strong>}
         <select aria-label={`Lądowanie elementu ${index + 1}: ${element.code}`} value={element.executionTypeId} onChange={(event) => setElementLanding(index, event.target.value)}>{executionTypes.map((type) => <option value={type.id} key={type.id}>{type.name}</option>)}</select>
         <label className="element-unfinished" title="Ten element nie wyszedł"><input type="checkbox" checked={!!element.unfinished} onChange={(event) => setUnfinished(index, event.target.checked)}/><span>nie wyszedł</span></label>
         {showElementTimes && <TimeField compact label={`Czas elementu ${index + 1}: ${element.code}`} valueMs={element.timeMs} onChange={(timeMs) => onChange({ ...activity, elements: activity.elements!.map((item, itemIndex) => itemIndex === index ? { ...item, timeMs } : item) })}/>}

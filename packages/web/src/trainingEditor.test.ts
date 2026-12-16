@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLandingRule, combineActivities, comboSlots, entryHasUnfinished, intermediateLanding, isSingleExecution, splitCombo, splitOffUnfinished, unfinishedInMiddle, duplicateActivities, duplicateEntries, moveActivity, removeActivities, setLanding, setRepetitions, entrySummary, hasTimes, isWaitingForTime, nextEntryApparatus, nextTimedCopy, routinesForApparatus, splitRepetitions } from './pages/TrainingEditor';
+import { applyLandingRule, combineActivities, comboSlots, entryHasUnfinished, intermediateLanding, isSingleExecution, splitCombo, splitOffUnfinished, unfinishedInMiddle, duplicateActivities, duplicateEntries, replaceElement, moveActivity, removeActivities, setLanding, setRepetitions, entrySummary, hasTimes, isWaitingForTime, nextEntryApparatus, nextTimedCopy, routinesForApparatus, splitRepetitions } from './pages/TrainingEditor';
 import { statsApparatusChoice } from './pages/StatsPage';
 import type { Activity, Apparatus, Routine } from './types';
 
@@ -69,8 +69,8 @@ describe('sprzęt w wejściach i statystykach', () => {
 describe('duplikowanie zaznaczonych wejść', () => {
   it('kopiuje zaznaczone wejścia na koniec (na górę listy), bez id i bez czasów', () => {
     const entries = [
-      { id: '1', clientKey: 'a', defaultExecutionTypeName: 'Siatka', apparatusId: '2', apparatusName: 'DMT', unfinished: true, activities: [{ ...element, id: '9', repetitions: 1, timeMs: 1234 }] },
-      { id: '2', clientKey: 'b', defaultExecutionTypeName: 'Materac', activities: [{ id: '10', type: 'routine' as const, repetitions: 1, routineName: 'U', executionTypeName: 'Siatka', timeMs: 5000, elements: [{ code: '40o', executionTypeName: 'Siatka', timeMs: 900 }] }] },
+      { id: '1', clientKey: 'a', defaultExecutionTypeName: 'Siatka', apparatusId: '2', apparatusName: 'DMT', unfinished: true, activities: [{ ...element, id: '9', repetitions: 1, timeMs: 1234, unfinished: true }] },
+      { id: '2', clientKey: 'b', defaultExecutionTypeName: 'Materac', activities: [{ id: '10', type: 'routine' as const, repetitions: 1, routineName: 'U', executionTypeName: 'Siatka', timeMs: 5000, elements: [{ code: '40o', executionTypeName: 'Siatka', timeMs: 900, unfinished: true }] }] },
       { id: '3', clientKey: 'c', defaultExecutionTypeName: 'Siatka', activities: [] },
     ];
     let n = 0;
@@ -78,10 +78,11 @@ describe('duplikowanie zaznaczonych wejść', () => {
     expect(result).toHaveLength(5);
     expect(result.slice(0, 3)).toEqual(entries);
     const [copyA, copyB] = result.slice(3);
-    // Unfinished marks belong to one jump, like times: copies start clean.
-    expect(copyA).toMatchObject({ id: undefined, clientKey: 'nowy-1', apparatusId: '2', apparatusName: 'DMT', unfinished: undefined, defaultExecutionTypeName: 'Siatka' });
-    expect(copyA.activities[0]).toMatchObject({ id: undefined, elementCode: '40o', timeMs: null });
-    expect(copyB.activities[0]).toMatchObject({ timeMs: null, elements: [{ code: '40o', timeMs: null }] });
+    // A copy is the same as the original, also its unfinished marks; only times are left out.
+    expect(copyA).toMatchObject({ id: undefined, clientKey: 'nowy-1', apparatusId: '2', apparatusName: 'DMT', unfinished: true, defaultExecutionTypeName: 'Siatka' });
+    expect(copyA.activities[0]).toEqual({ ...entries[0].activities[0], id: undefined, timeMs: null });
+    expect(entryHasUnfinished(copyA)).toBe(true);
+    expect(copyB.activities[0]).toMatchObject({ timeMs: null, elements: [{ code: '40o', timeMs: null, unfinished: true }] });
     // The originals keep their times.
     expect(entries[0].activities[0].timeMs).toBe(1234);
   });
@@ -171,6 +172,8 @@ describe('połączenia i nieukończone elementy', () => {
     const parts = splitCombo(combo);
     expect(parts.map((item) => [item.type, item.elementCode, item.executionTypeName, item.timeMs])).toEqual([['element', '(', 'Ścieżka', null], ['element', 'F', 'Ścieżka', null], ['element', '00/', 'Zeskok', 900]]);
     expect(splitCombo({ ...combo, repetitions: 2 }).every((item) => item.repetitions === 2 && item.timeMs === null)).toBe(true);
+    const failedTwice = { ...combo, repetitions: 2, elements: combo.elements!.map((item, index) => ({ ...item, timeMs: null, unfinished: index === 2 })) };
+    expect(splitCombo(failedTwice).map((item) => item.unfinished)).toEqual([false, false, true]);
     expect(comboSlots(combo)).toEqual([{ elementId: '(', code: '(', name: undefined, position: 1 }, { elementId: 'F', code: 'F', name: undefined, position: 2 }, { elementId: '00/', code: '00/', name: undefined, position: 3 }].map((slot) => ({ ...slot, name: null })));
   });
 
@@ -180,15 +183,37 @@ describe('połączenia i nieukończone elementy', () => {
     const [routineRest, routineFailed] = splitOffUnfinished({ ...routine, repetitions: 2, timeMs: null, elements: [{ code: '41o', executionTypeName: 'Siatka' }, { code: '800o', executionTypeName: 'Materac' }] });
     expect(routineRest!.repetitions).toBe(1); expect(routineFailed).toMatchObject({ repetitions: 1, unfinished: false });
     expect(splitOffUnfinished(single('40o'))).toHaveLength(1);
-    expect(isSingleExecution(single('40o', { unfinished: true }))).toBe(true);
-    expect(isSingleExecution({ ...routine, timeMs: null, elements: [{ code: '41o', executionTypeName: 'Siatka', unfinished: true }] })).toBe(true);
+    // An unfinished element can be ×N (it failed every time); only a time keeps a position ×1.
+    expect(isSingleExecution(single('40o', { unfinished: true }))).toBe(false);
+    expect(isSingleExecution(single('40o', { timeMs: 1000 }))).toBe(true);
     expect(entryHasUnfinished({ defaultExecutionTypeName: 'Siatka', activities: [single('40o'), single('41o', { unfinished: true })] })).toBe(true);
     expect(entryHasUnfinished({ defaultExecutionTypeName: 'Siatka', unfinished: true, activities: [single('40o')] })).toBe(false);
     const middle = { ...routine, elements: [{ code: '41o', executionTypeName: 'Siatka', unfinished: true }, { code: '800o', executionTypeName: 'Materac' }] };
     expect(unfinishedInMiddle(middle)).toBe(true);
     expect(unfinishedInMiddle({ ...middle, elements: [{ code: '41o', executionTypeName: 'Siatka' }, { code: '800o', executionTypeName: 'Materac', unfinished: true }] })).toBe(false);
-    // Duplicates and bulk changes leave unfinished positions as they are.
-    expect(duplicateActivities([single('40o', { unfinished: true })], new Set([0]))[1]!.unfinished).toBe(false);
-    expect(setRepetitions([single('40o', { unfinished: true })], new Set([0]), 3).skipped).toBe(1);
+    // Duplicates and bulk changes keep the mark; another timed attempt starts clean.
+    expect(duplicateActivities([single('40o', { unfinished: true })], new Set([0]))[1]!.unfinished).toBe(true);
+    expect(nextTimedCopy(single('40o', { unfinished: true })).unfinished).toBe(false);
+    // ×3 that failed every time, split for times: still three failed attempts.
+    expect(splitRepetitions(single('40o', { repetitions: 3, unfinished: true })).map((item) => item.unfinished)).toEqual([true, true, true]);
+    expect(setRepetitions([single('40o', { unfinished: true })], new Set([0]), 3)).toMatchObject({ skipped: 0, activities: [{ repetitions: 3, unfinished: true }] });
   });
+});
+
+describe('zmiana elementu w dodanej pozycji', () => {
+  const next = { id: '22', code: '800<', name: null };
+  it('pojedynczy element: zostają wykonania, lądowanie, czas i oznaczenie', () => {
+    const before: Activity = { ...element, elementName: 'salto', executionTypeId: '4', unfinished: true };
+    expect(replaceElement(before, next)).toEqual({ ...before, elementId: '22', elementCode: '800<', elementName: null });
+    expect(replaceElement({ ...element, repetitions: 1, timeMs: 1234 }, next).timeMs).toBe(1234);
+    expect(before.elementCode).toBe('40o');
+  });
+  it('połączenie: zmienia się tylko wskazane miejsce, także gdy element się powtarza', () => {
+    const item = (code: string, executionTypeName = 'Siatka') => ({ elementId: code, code, executionTypeName, timeMs: 900, unfinished: true });
+    const combo: Activity = { type: 'combo', repetitions: 3, executionTypeName: 'Materac', elements: [item('40o'), item('41o'), item('40o', 'Materac')] };
+    const changed = replaceElement(combo, next, 2);
+    expect(changed).toEqual({ ...combo, elements: [combo.elements![0], combo.elements![1], { ...combo.elements![2], elementId: '22', code: '800<', name: null }] });
+    expect(replaceElement(combo, next)).toBe(combo);
+  });
+  it('wykonanie układu zostaje bez zmian', () => { expect(replaceElement(routine, next, 0)).toBe(routine); });
 });

@@ -428,3 +428,36 @@ Wersja 0.8.0. Niezacommitowane.
 - Na tym komputerze zainstalowano `flyctl` 0.5.18 i zalogowano (użytkownik). Kopia produkcji: `Dokumenty\AcroNote-kopie\acronote-2026-11-26_0135.db` (v9; 10 kont, 27 treningów, 248 wejść, 483 czynności, 516 elementów w układach).
 - Migracja v10 na kopii tej kopii (skrypt w scratchpadzie: stan v9 liczony starymi regułami, potem `openDatabase` z nowego kodu): wersja 10; 4 nieukończone wejścia → 2 oznaczone pojedyncze elementy i 2 elementy układów, 3 pozycje ×N rozdzielone (+3 czynności, +6 elementów w kopiach układów); wszystkie dawne czynności i elementy układów z tymi samymi id i wartościami (poza zmniejszonym ×N); dla każdego z 10 kont te same liczby wykonań i nieudane próby na element, ta sama suma elementów i liczba nieukończonych wejść; każde konto ma widoczne Siatkę i Ścieżkę (+10 Ścieżek, +1 Siatka dla konta, które jej nie miało); `integrity_check` ok, `foreign_key_check` pusty, klucze obce włączone, ponowne otwarcie bez zmian.
 - Kopia na komputer: zamiast cotygodniowej — **comiesięczna, nadpisywana** (prośba użytkownika). `scripts\schedule-monthly-backup.ps1` (dawny `schedule-weekly-backup.ps1`): `schtasks /SC MONTHLY /D 1 /ST 19:00` (cmdlet nie ma wyzwalacza miesięcznego), potem akcja i ustawienia przez `Set-ScheduledTask` (start przy najbliższym włączeniu, na baterii, tylko z siecią, limit 30 min, jako zalogowany użytkownik); usuwa dawne zadanie cotygodniowe. `backup-prod.ps1 -Monthly` zapisuje `acronote-miesieczna.db`. Zadanie „AcroNote - comiesieczna kopia bazy” zarejestrowane na tym komputerze (najbliżej 1.12.2026 19:00); próbne uruchomienie: wynik 0, plik zapisany, wpis w `kopie.log`.
+
+### Wdrożenie 0.8.0 (2026-11-26, PR #7, merge c9d67b2)
+
+- PR utworzył i scalił użytkownik (na tym komputerze nie ma `gh`, a przeglądarka w aplikacji nie była zalogowana do GitHuba). `deploy.yml` sukces, `/api/health` → `0.8.0+c9d67b2`, strona 200, `/api/execution-types`, `/api/trainings`, `/api/admin/users` bez logowania → 401, jedna maszyna (`started`, kontrola 1/1).
+- Kopia przed migracją na serwerze: `/data/backups/acronote-2026-11-26T00-48-52-650Z-0.8.0_c9d67b2.db`.
+- Baza produkcyjna po migracji (odczyt przez `fly ssh`, skrypt tylko do odczytu, usunięty po użyciu): wersja 10, `integrity_check` ok, `foreign_key_check` pusty, `activities` z rodzajem `combo`; 10 kont, 27 treningów, 248 wejść, 486 czynności, 522 elementy w układach, 43 miejsca lądowania; 2 nieukończone pojedyncze elementy, 2 nieukończone elementy układów, 4 nieukończone wejścia; wszystkie 10 kont ma Siatkę i Ścieżkę — dokładnie jak w próbie na kopii.
+
+## Iteracja 2026-11-26 (2) — nieukończony ×N i szablon układu jak wejście, wersja 0.9.0
+
+Prośba użytkownika: edycja elementów w układzie jak elementów w wejściu; możliwość zwielokrotnienia połączenia z nieudanym elementem („robię coś 3 razy i zawsze nie udaje mi się ostatni element” — jedna pozycja zamiast trzech). Ustalone: „nie wyszedł” przy ×N = nieudany w każdym z N wykonań, tak samo dla pojedynczych elementów; szablon: przytrzymanie, Duplikuj/Usuń, uchwyt.
+
+- API: zniknęła reguła „nieukończone tylko ×1”; `failed` rośnie o liczbę wykonań pozycji (dotychczasowe oznaczenia są przy ×1, więc bez migracji i bez zmiany liczb). Czas nadal tylko ×1.
+- Edytor: `isSingleExecution` = tylko czas; licznik odblokowany przy nieukończonym; przy zaznaczaniu na ×N pytanie „We wszystkich (×N)” / „W jednym: rozdziel na ×(N−1) i ×1” / „Anuluj”; podpowiedź, że element nie wyszedł w każdym wykonaniu; „Rozłącz” zachowuje oznaczenie przy ×N; zbiorcza liczba wykonań nie pomija już nieukończonych.
+- `components/sortable.tsx` (wydzielone z edytora): `useLongPress`, `verticalOnly`, `dragAccessibility`, `moveItem`, `positionsLabel`. `components/SlotList.tsx`: lista elementów szablonu (dotknięcie = zmiana elementu, przytrzymanie = zaznaczenie, przyklejony pasek Anuluj/Duplikuj/Usuń z potwierdzeniem, uchwyt), używana w *Układy* i w „Edytuj szablon” w treningu; zastąpiła przyciski ↑/↓/×. `duplicateSlots` (na koniec, bez id pozycji), `removeSlots`, `moveSlot` z numeracją od nowa.
+
+Weryfikacja: `npm test` 254/254 (API 165, web 89; nowy `slotList.test.ts`, zmienione testy nieukończonych ×N), `npm run typecheck`, `npm run build`. Przeglądarka (zbudowana aplikacja, testowa baza, 375×812 i desktop): w „Układ 1” przytrzymanie + dotknięcie zaznacza 2 pozycje, bez uchwytów i bez otwierania wyboru; „Duplikuj” dopisuje kopie jako 9 i 10 z oznaczeniem powtórzenia; „Usuń” z potwierdzeniem; przeciągnięcie ostatniej pozycji na 7; zapis szablonu, a wykonanie w starym treningu zachowało swoje 8 elementów. W treningu: układ ×1 z nieudanym ostatnim elementem → licznik odblokowany, ×3, podpowiedź; zaznaczenie drugiego elementu przy ×3 → pytanie → „We wszystkich (×3)”; po zapisie statystyki: oba elementy 3 wykonania, 3 nieudane.
+
+Wersja 0.9.0, commit `e35fdab` na `dev` (2026-12-16, na prośbę użytkownika).
+
+## Iteracja 2026-12-16 — zmiana elementu, nazwy treningów, wierny duplikat, wersja 0.10.0
+
+Ustalenia z użytkownikiem: duplikat jak oryginał, ale bez czasów (zmiana wcześniejszej decyzji o nieprzejmowaniu „nieukończony”); zmiana elementu w pozycjach pojedynczych i połączeniach, nie w wykonaniach układu; na pasku zaznaczenia treningów tylko „Zmień nazwę” i „Anuluj”.
+
+- Baza v11: `trainings.name TEXT` (`NULL` = „Trening”). API: `PUT /api/trainings/:id/name` (właściciel, do 60 znaków); zwykły zapis treningu nazwy nie rusza; nazwa w listach i szczegółach (także u trenera), w migawce zgłoszenia i w `import-report`.
+- Edytor: `exactCopy` (duplikaty) obok `freshCopy` (kolejna próba); `replaceElement` + `ElementPicker` z `replacedCode`. `splitRepetitions` zachowuje oznaczenie: ×3 nieukończone rozdzielone dla czasów to nadal 3 nieudane próby (od 0.9.0 gubiło dwie).
+- Lista treningów: `useLongPress`, pasek zaznaczenia, `RenameDialog`. Liczba w kwadracie na karcie to teraz liczba wejść (jak u trenera), nie numer treningu.
+- `npm audit fix`: `glob`, `minimatch`, `semver` (3 nowe zgłoszenia, zależności pośrednie).
+
+Weryfikacja: `npm test` 264/264 (API 170, web 94), `npm run typecheck`, `npm run build`, audit 0. Migracja na kopii `acronote-miesieczna.db` (produkcja z 2026-12-01, v10 → v11): wszystkie wiersze ośmiu głównych tabel bez zmian (34 treningi), `integrity_check` ok, `foreign_key_check` pusty. Przeglądarka (zbudowana aplikacja, tymczasowa baza, 375×812 i 1280×800, motyw ciemny): zaznaczanie, blokada przy dwóch, zmiana nazwy; zmiana elementu ×3 nieukończonego i trzeciego elementu połączenia; duplikat wejścia; zapis sprawdzony przez API.
+
+Niezweryfikowane: przytrzymanie palcem na prawdziwym telefonie, widok trenera w przeglądarce (tylko testy API), jasny motyw.
+
+Wersja 0.10.0, zacommitowana i wypchnięta na `dev` 2026-12-16 (na prośbę użytkownika); niewdrożona.

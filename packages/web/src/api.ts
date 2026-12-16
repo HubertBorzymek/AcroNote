@@ -120,6 +120,7 @@ export const api = {
   training: async (trainingId: string) => mapTraining(await request<Record<string, unknown>>(`/trainings/${trainingId}`)),
   createTraining: async (input: Pick<Training, 'date' | 'entries' | 'rating' | 'comment'>) => mapTraining(await request<Record<string, unknown>>('/trainings', { method: 'POST', ...json(trainingBody(input)) })),
   updateTraining: async (trainingId: string, input: Pick<Training, 'date' | 'entries' | 'rating' | 'comment'>) => mapTraining(await request<Record<string, unknown>>(`/trainings/${trainingId}`, { method: 'PUT', ...json(trainingBody(input)) })),
+  renameTraining: (trainingId: string, name: string) => request<{ name: string | null }>(`/trainings/${trainingId}/name`, { method: 'PUT', ...json({ name }) }),
   deleteTraining: (id: string) => request<void>(`/trainings/${id}`, { method: 'DELETE' }),
   stats: async (from?: string, to?: string, elementId?: string, apparatusId?: string, finishedOnly = false) => mapStats(await request<Record<string, unknown>>(`/stats/summary?${new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(elementId && { elementId }), ...(apparatusId && { apparatusId }), ...(finishedOnly && { finished: '1' }) })}`)),
   timeStats: (from?: string, to?: string, apparatusId?: string, finishedOnly = false) => request<TimeStats>(`/stats/times?${new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(apparatusId && { apparatusId }), ...(finishedOnly && { finished: '1' }) })}`),

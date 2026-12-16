@@ -64,9 +64,10 @@ describe('warianty kodu, nieukończone wejścia i zmiana nazwy użytkownika', ()
     expect(saved.statusCode, saved.body).toBe(201);
     expect(saved.json().entries.map((entry: any) => entry.unfinished)).toEqual([true, false, true]);
     expect(saved.json().entries[0].activities.map((activity: any) => activity.unfinished)).toEqual([false, true]);
-    // An unfinished position is one execution (like a time).
+    // ×N unfinished: every execution failed (two failed attempts here).
     const many = await send('POST', '/api/trainings', { date: '2026-11-21', entries: [{ activities: [{ kind: 'element', code: '40o', repetitions: 2, executionTypeName: 'Siatka', unfinished: true }] }] });
-    expect(many.statusCode).toBe(400); expect(many.json().message).toMatch(/×1/);
+    expect(many.statusCode, many.body).toBe(201); expect(many.json().entries[0].activities[0]).toMatchObject({ repetitions: 2, unfinished: true });
+    await app.inject({ method: 'DELETE', url: `/api/trainings/${many.json().id}`, headers: { cookie: athlete } });
     expect((await get('/api/stats/summary')).json()).toMatchObject({ entries: 3, unfinishedEntries: 2, totalElements: 5 });
     expect((await get(`/api/stats/summary?apparatusId=${trampoline.id}`)).json()).toMatchObject({ entries: 2, unfinishedEntries: 1 });
     // "Tylko ukończone": unfinished entries are left out entirely.
@@ -131,7 +132,7 @@ describe('migracja v9: warianty kodu i nieukończone wejścia', () => {
 
     db = openDatabase(path);
     try {
-      expect((db.prepare('SELECT MAX(version) v FROM migrations').get() as any).v).toBe(10);
+      expect((db.prepare('SELECT MAX(version) v FROM migrations').get() as any).v).toBe(11);
       expect(db.prepare('SELECT id,code,name,catalog FROM elements ORDER BY id').all()).toEqual([{ id: 5, code: '40o', name: 'Salto', catalog: 'trampoline' }, { id: 8, code: '0o', name: null, catalog: 'tumbling' }]);
       db.prepare("INSERT INTO elements(user_id,code,name,catalog) VALUES(?,'40o','z pleców','trampoline')").run(userId);
       expect((db.prepare('SELECT unfinished FROM training_entries').get() as any).unfinished).toBe(0);

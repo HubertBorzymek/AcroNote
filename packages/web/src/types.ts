@@ -133,6 +133,8 @@ export interface TrainingEntry {
 
 export interface Training {
   id: ID;
+  /** Given by the athlete; empty means the default "Trening" (see trainingName). */
+  name?: string | null;
   date: string;
   entries: TrainingEntry[];
   createdAt?: string;
