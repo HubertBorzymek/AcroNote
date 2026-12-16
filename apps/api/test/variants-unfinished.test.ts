@@ -132,7 +132,7 @@ describe('migracja v9: warianty kodu i nieukończone wejścia', () => {
 
     db = openDatabase(path);
     try {
-      expect((db.prepare('SELECT MAX(version) v FROM migrations').get() as any).v).toBe(10);
+      expect((db.prepare('SELECT MAX(version) v FROM migrations').get() as any).v).toBe(11);
       expect(db.prepare('SELECT id,code,name,catalog FROM elements ORDER BY id').all()).toEqual([{ id: 5, code: '40o', name: 'Salto', catalog: 'trampoline' }, { id: 8, code: '0o', name: null, catalog: 'tumbling' }]);
       db.prepare("INSERT INTO elements(user_id,code,name,catalog) VALUES(?,'40o','z pleców','trampoline')").run(userId);
       expect((db.prepare('SELECT unfinished FROM training_entries').get() as any).unfinished).toBe(0);

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { defaultApparatus, FIXED_LANDINGS, openDatabase, seedExecutionTypes, usernameKey, type Db } from './db.js';
 import { clearTwoStep, hashToken, PASSWORD_MIN_LENGTH, registerAccountRoutes } from './accounts.js';
-import { getTraining, saveTraining, trainingSummary, type TrainingInput } from './training-service.js';
+import { getTraining, renameTraining, saveTraining, trainingSummary, type TrainingInput } from './training-service.js';
 import { newTimeRecords, timeStats } from './time-stats.js';
 import { checkElementCode, type ElementCatalog, type ElementCodeFields } from '@acronote/shared';
 import { registerBugReportRoutes } from './bug-reports.js';
@@ -262,7 +262,7 @@ export async function buildApp(options: AppOptions = {}) {
   app.put('/api/routines/:id', auth, async request => { const id=saveRoutine(db,request.userId,request.body as any,Number((request.params as any).id)); return listRoutines(db,request.userId,id)[0]; });
   app.delete('/api/routines/:id', auth, async request => { const info=db.prepare("UPDATE routines SET deleted_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?").run(Number((request.params as any).id),request.userId); if(!info.changes)throw new Error('Nie znaleziono układu.'); return {ok:true}; });
 
-  app.get('/api/trainings', auth, async request => { const q=request.query as any; const conditions=['t.user_id=?'];const values:any[]=[request.userId];if(q.from){conditions.push('t.training_date>=?');values.push(q.from)}if(q.to){conditions.push('t.training_date<=?');values.push(q.to)}return db.prepare(`SELECT t.id,t.training_date date,t.created_at createdAt,t.updated_at updatedAt,t.rating,
+  app.get('/api/trainings', auth, async request => { const q=request.query as any; const conditions=['t.user_id=?'];const values:any[]=[request.userId];if(q.from){conditions.push('t.training_date>=?');values.push(q.from)}if(q.to){conditions.push('t.training_date<=?');values.push(q.to)}return db.prepare(`SELECT t.id,t.name,t.training_date date,t.created_at createdAt,t.updated_at updatedAt,t.rating,
     (SELECT COUNT(*) FROM training_entries te WHERE te.training_id=t.id) entriesCount,(SELECT COUNT(*) FROM training_entries te WHERE te.training_id=t.id AND te.unfinished=1) unfinishedCount,${APPARATUS_NAMES_COLUMN}
     COALESCE((SELECT SUM(CASE WHEN a.kind='element' THEN a.repetitions ELSE a.repetitions*(SELECT COUNT(*) FROM activity_elements ae WHERE ae.activity_id=a.id) END) FROM training_entries te JOIN activities a ON a.entry_id=te.id WHERE te.training_id=t.id),0) totalElements
     FROM trainings t WHERE ${conditions.join(' AND ')} ORDER BY t.training_date DESC,t.id DESC`).all(...values).map(withApparatusNames); });
@@ -271,6 +271,8 @@ export async function buildApp(options: AppOptions = {}) {
   app.get('/api/trainings/:id', auth, async request => { const item=getTraining(db,request.userId,Number((request.params as any).id),own);if(!item)throw new Error('Nie znaleziono treningu.');return item; });
   app.post('/api/trainings', auth, async (request,reply) => { const input=request.body as TrainingInput;const id=saveTraining(db,request.userId,input,undefined,own);return reply.status(201).send({...getTraining(db,request.userId,id,own),newRecords:newTimeRecords(db,request.userId,id)}); });
   app.put('/api/trainings/:id', auth, async request => { const id=saveTraining(db,request.userId,request.body as TrainingInput,Number((request.params as any).id),own);return {...getTraining(db,request.userId,id,own),newRecords:newTimeRecords(db,request.userId,id)}; });
+  // The name is set only here: saving a training (PUT above) never changes it.
+  app.put('/api/trainings/:id/name', auth, async request => ({ name: renameTraining(db, request.userId, Number((request.params as any).id), (request.body as any)?.name ?? null) }));
   app.delete('/api/trainings/:id', auth, async request => { const info=db.prepare('DELETE FROM trainings WHERE id=? AND user_id=?').run(Number((request.params as any).id),request.userId);if(!info.changes)throw new Error('Nie znaleziono treningu.');return {ok:true}; });
   app.get('/api/stats/summary', auth, async (request,reply) => { const q=request.query as any;let elementId:number|undefined;if(q.elementId!==undefined){elementId=integerQuery(q.elementId,'Element');if(!db.prepare('SELECT 1 FROM elements WHERE id=? AND user_id=?').get(elementId,request.userId))return reply.status(404).send({message:'Nie znaleziono elementu.'});}const apparatusId=apparatusQuery(db,request.userId,q.apparatusId);if(apparatusId===null)return reply.status(404).send({message:'Nie znaleziono sprzętu.'});return trainingSummary(db,request.userId,q.from,q.to,elementId,apparatusId,q.finished==='1'); });
   app.get('/api/stats/times', auth, async (request,reply) => { const q=request.query as any; const apparatusId=apparatusQuery(db,request.userId,q.apparatusId);if(apparatusId===null)return reply.status(404).send({message:'Nie znaleziono sprzętu.'}); return timeStats(db,request.userId,q.from,q.to,undefined,apparatusId,q.finished==='1'); });
@@ -424,7 +426,7 @@ function findPendingInvitation(db:Db,credential:string){return db.prepare(`SELEC
   WHERE (i.token_hash=? OR i.short_code_hash=?) AND i.used_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at>datetime('now') AND u.deleted_at IS NULL`).get(hashToken(credential),hashToken(credential.toUpperCase())) as any;}
 function listElements(db:Db,userId:number){return db.prepare(`SELECT id,code,name,favorite,hidden,quarter_count quarterCount,salto_count saltoCount,total_twist_halves/2.0 totalTwists,direction,position_symbol positionSymbol,catalog
   FROM elements WHERE user_id=? AND deleted_at IS NULL ORDER BY favorite DESC,code`).all(userId);}
-function listTrainings(db:Db,conditions:string[],values:any[]){return db.prepare(`SELECT t.id,t.training_date date,t.created_at createdAt,t.updated_at updatedAt,
+function listTrainings(db:Db,conditions:string[],values:any[]){return db.prepare(`SELECT t.id,t.name,t.training_date date,t.created_at createdAt,t.updated_at updatedAt,
   (SELECT COUNT(*) FROM training_entries te WHERE te.training_id=t.id) entriesCount,(SELECT COUNT(*) FROM training_entries te WHERE te.training_id=t.id AND te.unfinished=1) unfinishedCount,${APPARATUS_NAMES_COLUMN}
   COALESCE((SELECT SUM(CASE WHEN a.kind='element' THEN a.repetitions ELSE a.repetitions*(SELECT COUNT(*) FROM activity_elements ae WHERE ae.activity_id=a.id) END) FROM training_entries te JOIN activities a ON a.entry_id=te.id WHERE te.training_id=t.id),0) totalElements
   FROM trainings t WHERE ${conditions.join(' AND ')} ORDER BY t.training_date DESC,t.id DESC`).all(...values).map(withApparatusNames);}

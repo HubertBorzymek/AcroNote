@@ -154,6 +154,10 @@ function migrate(db: Db): void {
   })();
 
   migrateV10(db);
+
+  // v11: an optional training name; NULL means the default "Trening".
+  if (!columns('trainings').has('name')) db.exec('ALTER TABLE trainings ADD COLUMN name TEXT');
+  db.prepare('INSERT OR IGNORE INTO migrations(version) VALUES(11)').run();
 }
 
 /**

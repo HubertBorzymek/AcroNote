@@ -445,4 +445,19 @@ Prośba użytkownika: edycja elementów w układzie jak elementów w wejściu; m
 
 Weryfikacja: `npm test` 254/254 (API 165, web 89; nowy `slotList.test.ts`, zmienione testy nieukończonych ×N), `npm run typecheck`, `npm run build`. Przeglądarka (zbudowana aplikacja, testowa baza, 375×812 i desktop): w „Układ 1” przytrzymanie + dotknięcie zaznacza 2 pozycje, bez uchwytów i bez otwierania wyboru; „Duplikuj” dopisuje kopie jako 9 i 10 z oznaczeniem powtórzenia; „Usuń” z potwierdzeniem; przeciągnięcie ostatniej pozycji na 7; zapis szablonu, a wykonanie w starym treningu zachowało swoje 8 elementów. W treningu: układ ×1 z nieudanym ostatnim elementem → licznik odblokowany, ×3, podpowiedź; zaznaczenie drugiego elementu przy ×3 → pytanie → „We wszystkich (×3)”; po zapisie statystyki: oba elementy 3 wykonania, 3 nieudane.
 
-Wersja 0.9.0. Niezacommitowane.
+Wersja 0.9.0, commit `e35fdab` na `dev` (2026-12-16, na prośbę użytkownika).
+
+## Iteracja 2026-12-16 — zmiana elementu, nazwy treningów, wierny duplikat, wersja 0.10.0
+
+Ustalenia z użytkownikiem: duplikat jak oryginał, ale bez czasów (zmiana wcześniejszej decyzji o nieprzejmowaniu „nieukończony”); zmiana elementu w pozycjach pojedynczych i połączeniach, nie w wykonaniach układu; na pasku zaznaczenia treningów tylko „Zmień nazwę” i „Anuluj”.
+
+- Baza v11: `trainings.name TEXT` (`NULL` = „Trening”). API: `PUT /api/trainings/:id/name` (właściciel, do 60 znaków); zwykły zapis treningu nazwy nie rusza; nazwa w listach i szczegółach (także u trenera), w migawce zgłoszenia i w `import-report`.
+- Edytor: `exactCopy` (duplikaty) obok `freshCopy` (kolejna próba); `replaceElement` + `ElementPicker` z `replacedCode`. `splitRepetitions` zachowuje oznaczenie: ×3 nieukończone rozdzielone dla czasów to nadal 3 nieudane próby (od 0.9.0 gubiło dwie).
+- Lista treningów: `useLongPress`, pasek zaznaczenia, `RenameDialog`. Liczba w kwadracie na karcie to teraz liczba wejść (jak u trenera), nie numer treningu.
+- `npm audit fix`: `glob`, `minimatch`, `semver` (3 nowe zgłoszenia, zależności pośrednie).
+
+Weryfikacja: `npm test` 264/264 (API 170, web 94), `npm run typecheck`, `npm run build`, audit 0. Migracja na kopii `acronote-miesieczna.db` (produkcja z 2026-12-01, v10 → v11): wszystkie wiersze ośmiu głównych tabel bez zmian (34 treningi), `integrity_check` ok, `foreign_key_check` pusty. Przeglądarka (zbudowana aplikacja, tymczasowa baza, 375×812 i 1280×800, motyw ciemny): zaznaczanie, blokada przy dwóch, zmiana nazwy; zmiana elementu ×3 nieukończonego i trzeciego elementu połączenia; duplikat wejścia; zapis sprawdzony przez API.
+
+Niezweryfikowane: przytrzymanie palcem na prawdziwym telefonie, widok trenera w przeglądarce (tylko testy API), jasny motyw.
+
+Wersja 0.10.0, zacommitowana i wypchnięta na `dev` 2026-12-16 (na prośbę użytkownika); niewdrożona.

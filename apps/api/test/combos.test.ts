@@ -139,7 +139,7 @@ describe('migracja v10: połączenia i nieukończone elementy', () => {
 
     db = openDatabase(path);
     try {
-      expect((db.prepare('SELECT MAX(version) v FROM migrations').get() as any).v).toBe(10);
+      expect((db.prepare('SELECT MAX(version) v FROM migrations').get() as any).v).toBe(11);
       expect((db.prepare("SELECT sql FROM sqlite_master WHERE name='activities'").get() as any).sql).toContain("'combo'");
       const rows = (entryId: number) => db.prepare('SELECT id,kind,repetitions,unfinished,time_ms timeMs,code_snapshot code FROM activities WHERE entry_id=? ORDER BY position').all(entryId) as any[];
       expect(rows(e1).map((row) => [row.code, row.repetitions, row.unfinished])).toEqual([['41o', 1, 0], ['40o', 2, 0], ['40o', 1, 1]]);

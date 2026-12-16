@@ -4,11 +4,17 @@
 
 ## Stan bieżący
 
-**Aktualizacja:** 2026-11-26
+**Aktualizacja:** 2026-12-16
 
 **Etap:** produkcja działa na Fly.io w wersji 0.8.0 (baza v10, PR #7, wdrożona 2026-11-26).
 
 **Weryfikacja 0.8.0:** 252 testy automatyczne (API 165, web 87), kontrola typów, build, audyt 0, migracja v10 w teście i na testowej kopii v9, test przeglądarkowy 375×812. Migracja v10 sprawdzona na kopii produkcji przed wdrożeniem i na produkcji po nim. Niezweryfikowane: przeciąganie palcem na iPhonie.
+
+## Wersja 0.10.0 — zmiana elementu, nazwy treningów, wierny duplikat (niewdrożona)
+
+- Element w dodanej pozycji i w połączeniu można zmienić na inny bez usuwania; zostają wykonania, lądowanie, czas i oznaczenie.
+- Treningi nazywają się „Trening” bez numeru; przytrzymanie na liście pozwala zmienić nazwę jednego (migracja v11).
+- Duplikaty wejść i pozycji zachowują „nieukończony”; nadal bez czasów.
 
 ## Wersja 0.9.0 — nieukończony ×N, szablon układu jak wejście (niewdrożona)
 

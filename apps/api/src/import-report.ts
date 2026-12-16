@@ -42,7 +42,7 @@ export async function importSnapshot(db: Db, snapshot: any, baseName: string): P
     const addElement = db.prepare('INSERT INTO activity_elements(activity_id,position,source_element_id,code_snapshot,name_snapshot,execution_type_id,execution_type_name,time_ms,unfinished) VALUES(?,?,?,?,?,?,?,?,?)');
     for (const t of snapshot.trainings ?? []) {
       if (!t) continue;
-      const trainingId = Number(db.prepare('INSERT INTO trainings(user_id,training_date,created_at,updated_at) VALUES(?,?,?,?)').run(userId, t.date, t.createdAt, t.updatedAt).lastInsertRowid);
+      const trainingId = Number(db.prepare('INSERT INTO trainings(user_id,name,training_date,created_at,updated_at) VALUES(?,?,?,?,?)').run(userId, t.name ?? null, t.date, t.createdAt, t.updatedAt).lastInsertRowid);
       for (const entry of t.entries ?? []) {
         const entryApparatus = mapped(apparatus, entry.apparatusId);
         const entryId = Number(db.prepare('INSERT INTO training_entries(training_id,position,default_execution_type_id,default_execution_type_name,apparatus_id,apparatus_name) VALUES(?,?,?,?,?,?)').run(trainingId, entry.position, mapped(types, entry.defaultExecutionTypeId), entry.defaultExecutionTypeName, entryApparatus ?? fallbackApparatus.id, entryApparatus ? entry.apparatusName : fallbackApparatus.name).lastInsertRowid);
