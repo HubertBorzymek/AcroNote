@@ -4,11 +4,11 @@ import { availableCatalogs } from './pages/ElementsPage';
 import type { ElementItem } from './types';
 
 const elements: ElementItem[] = [
-  { id: '1', code: '41o', name: 'Barani', favorite: true, hidden: false },
-  { id: '2', code: '800/', name: 'Podwójne', favorite: false, hidden: false },
-  { id: '3', code: '831<', name: 'Podwójne śrubowe', favorite: false, hidden: false },
-  { id: '4', code: '/', name: null, favorite: false, hidden: false },
-  { id: '5', code: '4o', name: 'Własny kod', favorite: false, hidden: false },
+  { id: '1', code: '41o', name: 'Barani', favorite: true },
+  { id: '2', code: '800/', name: 'Podwójne', favorite: false },
+  { id: '3', code: '831<', name: 'Podwójne śrubowe', favorite: false },
+  { id: '4', code: '/', name: null, favorite: false },
+  { id: '5', code: '4o', name: 'Własny kod', favorite: false },
 ];
 
 describe('filtry w selektorach elementów', () => {
@@ -30,10 +30,10 @@ describe('filtry w selektorach elementów', () => {
 
 describe('dwa zapisy elementów', () => {
   const mixed: ElementItem[] = [
-    { id: 't1', code: '40o', favorite: false, hidden: false },
-    { id: 's1', code: '40o', favorite: false, hidden: false, catalog: 'tumbling' },
-    { id: 's2', code: '(', favorite: false, hidden: false, catalog: 'tumbling' },
-    { id: 's3', code: '0ox', name: 'Bokiem', favorite: false, hidden: false, catalog: 'tumbling' },
+    { id: 't1', code: '40o', favorite: false },
+    { id: 's1', code: '40o', favorite: false, catalog: 'tumbling' },
+    { id: 's2', code: '(', favorite: false, catalog: 'tumbling' },
+    { id: 's3', code: '0ox', name: 'Bokiem', favorite: false, catalog: 'tumbling' },
   ];
 
   it('każdy element czyta się w jego własnym zapisie', () => {

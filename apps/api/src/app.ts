@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { defaultApparatus, FIXED_LANDINGS, openDatabase, seedExecutionTypes, usernameKey, type Db } from './db.js';
 import { clearTwoStep, hashToken, PASSWORD_MIN_LENGTH, registerAccountRoutes } from './accounts.js';
-import { getTraining, renameTraining, saveTraining, trainingSummary, type TrainingInput } from './training-service.js';
+import { getTraining, renameTraining, saveTraining, trainingRatings, trainingSummary, type TrainingInput } from './training-service.js';
 import { newTimeRecords, timeStats } from './time-stats.js';
 import { checkElementCode, type ElementCatalog, type ElementCodeFields } from '@acronote/shared';
 import { registerBugReportRoutes } from './bug-reports.js';
@@ -217,7 +217,6 @@ export async function buildApp(options: AppOptions = {}) {
 
   app.get('/api/elements', auth, async request => {
     const q=request.query as any; const conditions=['user_id=?','deleted_at IS NULL']; const values:any[]=[request.userId];
-    if (q.hidden === 'true') conditions.push('hidden=1'); else if (q.hidden !== 'all') conditions.push('hidden=0');
     if (q.favorite === 'true') conditions.push('favorite=1');
     if (q.search) { conditions.push('(code LIKE ? OR name LIKE ?)'); values.push(`%${q.search}%`,`%${q.search}%`); }
     if (q.quarterCount !== undefined) { conditions.push('quarter_count=?'); values.push(integerQuery(q.quarterCount,'Liczba ćwiartek')); }
@@ -226,7 +225,7 @@ export async function buildApp(options: AppOptions = {}) {
     if (q.catalog !== undefined) { conditions.push('catalog=?'); values.push(elementCatalog(q.catalog)); }
     if (q.direction !== undefined) { if(!['front','back','side'].includes(q.direction))throw new Error('Kierunek musi mieć wartość front, back albo side.');conditions.push('direction=?');values.push(q.direction); }
     if (q.position !== undefined) { if(!['o','<','/'].includes(q.position))throw new Error('Pozycja musi mieć wartość o, < albo /.');conditions.push('position_symbol=?');values.push(q.position); }
-    return db.prepare(`SELECT id,code,name,favorite,hidden,quarter_count quarterCount,salto_count saltoCount,total_twist_halves/2.0 totalTwists,direction,position_symbol positionSymbol,catalog FROM elements WHERE ${conditions.join(' AND ')} ORDER BY favorite DESC,code`).all(...values);
+    return db.prepare(`SELECT id,code,name,favorite,quarter_count quarterCount,salto_count saltoCount,total_twist_halves/2.0 totalTwists,direction,position_symbol positionSymbol,catalog FROM elements WHERE ${conditions.join(' AND ')} ORDER BY favorite DESC,code`).all(...values);
   });
   app.post('/api/elements', auth, async (request,reply) => {
     const b=request.body as any; const catalog=elementCatalog(b?.catalog); const {code,parsed}=checkElementCode(b?.code,b?.allowNonStandardCode===true,catalog); const f=elementCodeFields(parsed); const name=elementName(b?.name); let id:number;
@@ -236,9 +235,9 @@ export async function buildApp(options: AppOptions = {}) {
     // Revive the deleted twin; with no active variant of this code, a deleted element with another description too (as before).
     const withCode=db.prepare('SELECT id,deleted_at FROM elements WHERE user_id=? AND catalog=? AND code=? ORDER BY id').all(request.userId,catalog,code) as {id:number;deleted_at:string|null}[];
     const deleted=same[0]??(withCode.every(row=>row.deleted_at)?withCode[0]:undefined);
-    if(deleted){id=deleted.id;db.prepare('UPDATE elements SET deleted_at=NULL,name=?,favorite=?,hidden=?,quarter_count=?,salto_count=?,total_twist_halves=?,direction=?,position_symbol=? WHERE id=?').run(name,bool(b.favorite),bool(b.hidden),...f,id);}
-    else id=Number(db.prepare('INSERT INTO elements(user_id,code,name,favorite,hidden,quarter_count,salto_count,total_twist_halves,direction,position_symbol,catalog) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(request.userId,code,name,bool(b.favorite),bool(b.hidden),...f,catalog).lastInsertRowid);
-    return reply.status(201).send({id,code,name,favorite:!!b.favorite,hidden:!!b.hidden,quarterCount:parsed?.quarterCount??null,saltoCount:parsed?.saltoCount??null,totalTwists:parsed?.totalTwists??null,direction:parsed?.direction??null,positionSymbol:parsed?.positionSymbol??null,catalog});
+    if(deleted){id=deleted.id;db.prepare('UPDATE elements SET deleted_at=NULL,name=?,favorite=?,hidden=0,quarter_count=?,salto_count=?,total_twist_halves=?,direction=?,position_symbol=? WHERE id=?').run(name,bool(b.favorite),...f,id);}
+    else id=Number(db.prepare('INSERT INTO elements(user_id,code,name,favorite,quarter_count,salto_count,total_twist_halves,direction,position_symbol,catalog) VALUES(?,?,?,?,?,?,?,?,?,?)').run(request.userId,code,name,bool(b.favorite),...f,catalog).lastInsertRowid);
+    return reply.status(201).send({id,code,name,favorite:!!b.favorite,quarterCount:parsed?.quarterCount??null,saltoCount:parsed?.saltoCount??null,totalTwists:parsed?.totalTwists??null,direction:parsed?.direction??null,positionSymbol:parsed?.positionSymbol??null,catalog});
   });
   app.put('/api/elements/:id', auth, async (request,reply) => {
     const b=request.body as any; const id=Number((request.params as any).id);
@@ -248,7 +247,7 @@ export async function buildApp(options: AppOptions = {}) {
     const {code,parsed}=checkElementCode(b?.code,b?.allowNonStandardCode===true||(typeof b?.code==='string'&&b.code.trim()===current.code),current.catalog);
     const name=elementName(b?.name);
     if(sameElements(db,request.userId,current.catalog,code,name).some(row=>row.id!==id&&!row.deleted_at))return reply.status(409).send({message:duplicateElementMessage(name)});
-    db.prepare('UPDATE elements SET code=?,name=?,favorite=?,hidden=?,quarter_count=?,salto_count=?,total_twist_halves=?,direction=?,position_symbol=? WHERE id=? AND user_id=? AND deleted_at IS NULL').run(code,name,bool(b.favorite),bool(b.hidden),...elementCodeFields(parsed),id,request.userId); return {ok:true};
+    db.prepare('UPDATE elements SET code=?,name=?,favorite=?,quarter_count=?,salto_count=?,total_twist_halves=?,direction=?,position_symbol=? WHERE id=? AND user_id=? AND deleted_at IS NULL').run(code,name,bool(b.favorite),...elementCodeFields(parsed),id,request.userId); return {ok:true};
   });
   app.get('/api/elements/:id/usage', auth, async request => elementUsage(db,request.userId,Number((request.params as any).id)));
   app.delete('/api/elements/:id', auth, async request => {
@@ -274,7 +273,9 @@ export async function buildApp(options: AppOptions = {}) {
   // The name is set only here: saving a training (PUT above) never changes it.
   app.put('/api/trainings/:id/name', auth, async request => ({ name: renameTraining(db, request.userId, Number((request.params as any).id), (request.body as any)?.name ?? null) }));
   app.delete('/api/trainings/:id', auth, async request => { const info=db.prepare('DELETE FROM trainings WHERE id=? AND user_id=?').run(Number((request.params as any).id),request.userId);if(!info.changes)throw new Error('Nie znaleziono treningu.');return {ok:true}; });
-  app.get('/api/stats/summary', auth, async (request,reply) => { const q=request.query as any;let elementId:number|undefined;if(q.elementId!==undefined){elementId=integerQuery(q.elementId,'Element');if(!db.prepare('SELECT 1 FROM elements WHERE id=? AND user_id=?').get(elementId,request.userId))return reply.status(404).send({message:'Nie znaleziono elementu.'});}const apparatusId=apparatusQuery(db,request.userId,q.apparatusId);if(apparatusId===null)return reply.status(404).send({message:'Nie znaleziono sprzętu.'});return trainingSummary(db,request.userId,q.from,q.to,elementId,apparatusId,q.finished==='1'); });
+  app.get('/api/stats/summary', auth, async (request,reply) => { const q=request.query as any;let elementId:number|undefined;if(q.elementId!==undefined){elementId=integerQuery(q.elementId,'Element');if(!db.prepare('SELECT 1 FROM elements WHERE id=? AND user_id=?').get(elementId,request.userId))return reply.status(404).send({message:'Nie znaleziono elementu.'});}const apparatusId=apparatusQuery(db,request.userId,q.apparatusId);if(apparatusId===null)return reply.status(404).send({message:'Nie znaleziono sprzętu.'});
+    // Ratings are private: only this own route adds them, never the coach's one.
+    return {...trainingSummary(db,request.userId,q.from,q.to,elementId,apparatusId,q.finished==='1'),ratings:trainingRatings(db,request.userId,q.from,q.to,apparatusId)}; });
   app.get('/api/stats/times', auth, async (request,reply) => { const q=request.query as any; const apparatusId=apparatusQuery(db,request.userId,q.apparatusId);if(apparatusId===null)return reply.status(404).send({message:'Nie znaleziono sprzętu.'}); return timeStats(db,request.userId,q.from,q.to,undefined,apparatusId,q.finished==='1'); });
   app.get('/api/stats/elements/:id/history', auth, async (request,reply) => elementHistory(db,request.userId,Number((request.params as any).id),reply));
 
@@ -424,7 +425,8 @@ function hasCoachAccess(db:Db,athleteId:number,coachId:number){return Boolean(db
 function coachDenied(reply:any){return reply.status(403).send({message:'Brak dostępu do danych zawodnika.'});}
 function findPendingInvitation(db:Db,credential:string){return db.prepare(`SELECT i.id,i.creator_id,i.role,i.expires_at,u.username creator_username FROM invitations i JOIN users u ON u.id=i.creator_id
   WHERE (i.token_hash=? OR i.short_code_hash=?) AND i.used_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at>datetime('now') AND u.deleted_at IS NULL`).get(hashToken(credential),hashToken(credential.toUpperCase())) as any;}
-function listElements(db:Db,userId:number){return db.prepare(`SELECT id,code,name,favorite,hidden,quarter_count quarterCount,salto_count saltoCount,total_twist_halves/2.0 totalTwists,direction,position_symbol positionSymbol,catalog
+// Hiding elements was removed in 0.11.0; the `hidden` column stays in the database but nothing reads it here.
+function listElements(db:Db,userId:number){return db.prepare(`SELECT id,code,name,favorite,quarter_count quarterCount,salto_count saltoCount,total_twist_halves/2.0 totalTwists,direction,position_symbol positionSymbol,catalog
   FROM elements WHERE user_id=? AND deleted_at IS NULL ORDER BY favorite DESC,code`).all(userId);}
 function listTrainings(db:Db,conditions:string[],values:any[]){return db.prepare(`SELECT t.id,t.name,t.training_date date,t.created_at createdAt,t.updated_at updatedAt,
   (SELECT COUNT(*) FROM training_entries te WHERE te.training_id=t.id) entriesCount,(SELECT COUNT(*) FROM training_entries te WHERE te.training_id=t.id AND te.unfinished=1) unfinishedCount,${APPARATUS_NAMES_COLUMN}

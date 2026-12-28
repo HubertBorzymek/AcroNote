@@ -51,9 +51,9 @@ Jeśli AcroNote już działa, `start.bat` tylko otworzy przeglądarkę. Aby zatr
 | | |
 |---|---|
 | 📝 **Treningi** | Wejścia z elementami i układami, liczba powtórzeń, miejsce lądowania dla każdego elementu. Wejścia zwijają się do jednej linii, najnowsze są na górze. Opcjonalny czas wykonania (do tysięcznych sekundy) dla elementu, układu i fragmentu oraz prywatna ocena treningu 1–10 z komentarzem. |
-| 🧩 **Elementy** | Katalog w pełnej notacji (np. `800o`, `831<`, `42/`) z automatycznym rozpoznaniem ćwiartek, salt, śrub, kierunku i pozycji. Ulubione, ukryte, filtry. |
+| 🧩 **Elementy** | Katalog w pełnej notacji (np. `800o`, `831<`, `42/`) z automatycznym rozpoznaniem ćwiartek, salt, śrub, kierunku i pozycji. Ulubione, filtry. |
 | 🔗 **Układy** | Szablony z dowolną liczbą elementów. Możesz zapisać cały układ albo fragment (np. 3–7). |
-| 📊 **Statystyki** | Suma elementów, rozkład lądowań (siatka / materac / gąbki), historia konkretnego elementu w tygodniach i miesiącach. Rekordy, średnie i postęp czasów wykonania. |
+| 📊 **Statystyki** | Suma elementów, udane i nieudane próby w kolejnych treningach, średnie na trening i wejście, oceny według dni tygodnia, rozkład lądowań (siatka / materac / gąbki), historia konkretnego elementu w tygodniach i miesiącach. Rekordy, średnie i postęp czasów wykonania. |
 | 🧑‍🏫 **Profil trenera** | Połączenie przez kod, link lub QR, za świadomą zgodą. Trener tylko czyta dane zawodnika; oceny i komentarzy do treningów nie widzi. |
 | 🛡️ **Administrator** | Zarządzanie kontami, danymi, prośbami o reset hasła i zgłoszeniami, bez dostępu do haseł i sesji. Działa w zwykłej aplikacji (także na telefonie) i wymaga weryfikacji dwuetapowej. |
 | 🔑 **Konta i hasła** | Konto na imię i nazwisko ze spacją. Hasło ma minimum 8 znaków i żadnych innych reguł. „Zapomniałeś hasła?” wysyła prośbę z numerem; po zatwierdzeniu przez administratora użytkownik ustawia nowe hasło na tym samym urządzeniu. Hasła nikt poza użytkownikiem nie zna. |

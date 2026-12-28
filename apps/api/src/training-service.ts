@@ -204,12 +204,12 @@ export function trainingSummary(db: Db, userId: number, from?: string, to?: stri
   const onApparatus = (apparatusId === undefined ? '' : ' AND te.apparatus_id=?') + (finishedOnly ? ' AND te.unfinished=0' : '');
   const apparatusValues = apparatusId === undefined ? [] : [apparatusId];
   const trainings = db.prepare(!onApparatus
-    ? `SELECT t.id,t.training_date date,COUNT(DISTINCT te.id) entries FROM trainings t LEFT JOIN training_entries te ON te.training_id=t.id WHERE ${where} GROUP BY t.id ORDER BY t.training_date`
-    : `SELECT t.id,t.training_date date,COUNT(DISTINCT te.id) entries FROM trainings t JOIN training_entries te ON te.training_id=t.id WHERE ${where}${onApparatus} GROUP BY t.id ORDER BY t.training_date`).all(...values, ...apparatusValues) as any[];
-  const activityRows = db.prepare(`SELECT a.id,a.kind,a.repetitions,a.is_full_range,a.matched_original_template,a.source_routine_name,
+    ? `SELECT t.id,t.name,t.training_date date,COUNT(DISTINCT te.id) entries FROM trainings t LEFT JOIN training_entries te ON te.training_id=t.id WHERE ${where} GROUP BY t.id ORDER BY t.training_date,t.id`
+    : `SELECT t.id,t.name,t.training_date date,COUNT(DISTINCT te.id) entries FROM trainings t JOIN training_entries te ON te.training_id=t.id WHERE ${where}${onApparatus} GROUP BY t.id ORDER BY t.training_date,t.id`).all(...values, ...apparatusValues) as any[];
+  const activityRows = db.prepare(`SELECT a.id,t.id training_id,a.kind,a.repetitions,a.is_full_range,a.matched_original_template,a.source_routine_name,
     a.source_element_id,a.code_snapshot,a.name_snapshot,a.execution_type_name,a.unfinished FROM trainings t JOIN training_entries te ON te.training_id=t.id JOIN activities a ON a.entry_id=te.id WHERE ${where}${onApparatus}`).all(...values, ...apparatusValues) as any[];
   const ids = activityRows.map(row => row.id);
-  const snapshotRows = ids.length ? db.prepare(`SELECT ae.activity_id,ae.source_element_id,ae.code_snapshot code,ae.name_snapshot name,ae.execution_type_name,ae.unfinished,a.repetitions FROM activity_elements ae JOIN activities a ON a.id=ae.activity_id WHERE ae.activity_id IN (${ids.map(()=>'?').join(',')})`).all(...ids) as any[] : [];
+  const snapshotRows = ids.length ? db.prepare(`SELECT ae.activity_id,ae.source_element_id,ae.code_snapshot code,ae.name_snapshot name,ae.execution_type_name,ae.unfinished,a.repetitions,te.training_id FROM activity_elements ae JOIN activities a ON a.id=ae.activity_id JOIN training_entries te ON te.id=a.entry_id WHERE ae.activity_id IN (${ids.map(()=>'?').join(',')})`).all(...ids) as any[] : [];
   const byCode: Record<string, number> = {};
   // Per element (its id), so variants with the same code (e.g. 40o from the back) stay apart; snapshots without an id: per code.
   const byElement = new Map<string, { key: string; elementId: number | null; code: string; name: string | null; count: number; failed: number; landings: Map<string, number> }>();
@@ -220,6 +220,15 @@ export function trainingSummary(db: Db, userId: number, from?: string, to?: stri
     item.count += repetitions; item.landings.set(landing, (item.landings.get(landing) ?? 0) + repetitions);
     if (unfinished) item.failed += repetitions;
     byElement.set(key, item);
+  };
+  // Attempts per training (of the chosen element, or of all), split into done and failed for the chart.
+  const byTraining = new Map<number, { totalElements: number; failed: number }>();
+  const addToTraining = (trainingId: number, sourceId: number | null, repetitions: number, unfinished: boolean) => {
+    if (elementId !== undefined && sourceId !== elementId) return;
+    const item = byTraining.get(trainingId) ?? { totalElements: 0, failed: 0 };
+    item.totalElements += repetitions;
+    if (unfinished) item.failed += repetitions;
+    byTraining.set(trainingId, item);
   };
   const landingTotals = new Map<string, number>();
   const landingCodes = new Map<string, Map<string, number>>();
@@ -232,23 +241,17 @@ export function trainingSummary(db: Db, userId: number, from?: string, to?: stri
   for (const row of activityRows) if (row.kind === 'element') {
     byCode[row.code_snapshot] = (byCode[row.code_snapshot] ?? 0) + row.repetitions;
     addElement(row.source_element_id, row.code_snapshot, row.name_snapshot, row.execution_type_name, row.repetitions, Boolean(row.unfinished));
+    addToTraining(row.training_id, row.source_element_id, row.repetitions, Boolean(row.unfinished));
     if(elementId===undefined||row.source_element_id===elementId)addLanding(row.code_snapshot, row.execution_type_name, row.repetitions);
   }
   for (const row of snapshotRows) {
     byCode[row.code] = (byCode[row.code] ?? 0) + row.repetitions;
     addElement(row.source_element_id, row.code, row.name, row.execution_type_name, row.repetitions, Boolean(row.unfinished));
+    addToTraining(row.training_id, row.source_element_id, row.repetitions, Boolean(row.unfinished));
     if(elementId===undefined||row.source_element_id===elementId)addLanding(row.code, row.execution_type_name, row.repetitions);
   }
   let totalElements = Object.values(byCode).reduce((sum, count) => sum + count, 0);
-  for (const training of trainings) {
-    const rows=db.prepare(`SELECT a.kind,a.repetitions,a.code_snapshot FROM training_entries te JOIN activities a ON a.entry_id=te.id WHERE te.training_id=?${onApparatus}`).all(training.id,...apparatusValues) as any[];
-    const routineIds=db.prepare(`SELECT a.id,a.repetitions FROM training_entries te JOIN activities a ON a.entry_id=te.id WHERE te.training_id=?${onApparatus} AND a.kind IN ('routine','combo')`).all(training.id,...apparatusValues) as any[];
-    const direct=elementId===undefined?rows.filter(r=>r.kind==='element').reduce((s,r)=>s+r.repetitions,0):
-      Number((db.prepare(`SELECT COALESCE(SUM(a.repetitions),0) count FROM training_entries te JOIN activities a ON a.entry_id=te.id WHERE te.training_id=?${onApparatus} AND a.kind='element' AND a.source_element_id=?`).get(training.id,...apparatusValues,elementId) as any).count);
-    const nested=elementId===undefined?routineIds.reduce((sum,r)=>sum+(db.prepare('SELECT COUNT(*) count FROM activity_elements WHERE activity_id=?').get(r.id) as any).count*r.repetitions,0):
-      Number((db.prepare(`SELECT COALESCE(SUM(a.repetitions),0) count FROM training_entries te JOIN activities a ON a.entry_id=te.id JOIN activity_elements ae ON ae.activity_id=a.id WHERE te.training_id=?${onApparatus} AND ae.source_element_id=?`).get(training.id,...apparatusValues,elementId) as any).count);
-    training.totalElements=direct+nested;
-  }
+  for (const training of trainings) Object.assign(training, byTraining.get(training.id) ?? { totalElements: 0, failed: 0 });
   if(elementId!==undefined){
     totalElements=trainings.reduce((sum,row)=>sum+row.totalElements,0);
     const element=db.prepare('SELECT code FROM elements WHERE id=? AND user_id=?').get(elementId,userId) as {code:string}|undefined;
@@ -277,6 +280,16 @@ export function trainingSummary(db: Db, userId: number, from?: string, to?: stri
     matchingFullRoutines: activityRows.filter(row=>row.kind==='routine' && row.is_full_range && row.matched_original_template).reduce((sum,row)=>sum+row.repetitions,0),
     fragments: activityRows.filter(row=>row.kind==='routine' && !row.is_full_range).reduce((sum,row)=>sum+row.repetitions,0),
     combos: activityRows.filter(row=>row.kind==='combo').reduce((sum,row)=>sum+row.repetitions,0),
-    timeline: [...timelineByDate.values()]
+    timeline: [...timelineByDate.values()],
+    series: trainings.map(row => ({ trainingId: row.id, date: row.date, name: row.name, entries: row.entries, totalElements: row.totalElements, failed: row.failed }))
   };
+}
+
+/** Private training ratings for the athlete's own statistics. Never call it for a coach or an administrator. */
+export function trainingRatings(db: Db, userId: number, from?: string, to?: string, apparatusId?: number) {
+  const conditions = ['t.user_id=?', 't.rating IS NOT NULL']; const values: unknown[] = [userId];
+  if (from) { conditions.push('t.training_date>=?'); values.push(from); }
+  if (to) { conditions.push('t.training_date<=?'); values.push(to); }
+  if (apparatusId !== undefined) { conditions.push('EXISTS(SELECT 1 FROM training_entries te WHERE te.training_id=t.id AND te.apparatus_id=?)'); values.push(apparatusId); }
+  return db.prepare(`SELECT t.training_date date,t.rating FROM trainings t WHERE ${conditions.join(' AND ')} ORDER BY t.training_date,t.id`).all(...values) as { date: string; rating: number }[];
 }

@@ -200,7 +200,7 @@ type EditingActivity = { entryIndex: number; activityIndex: number; focusTime?: 
 
 export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { initial?: Training; onBack: () => void; onSaved: (message?: string) => void | Promise<void>; setGlobalDirty: (dirty: boolean) => void }) {
   const sources = useAsync(async () => {
-    const [elements, routines, executionTypes, apparatus] = await Promise.all([api.elements(false), api.routines(), api.executionTypes().catch(() => fallbackExecutionTypes), api.apparatus().catch(() => [] as Apparatus[])]);
+    const [elements, routines, executionTypes, apparatus] = await Promise.all([api.elements(), api.routines(), api.executionTypes().catch(() => fallbackExecutionTypes), api.apparatus().catch(() => [] as Apparatus[])]);
     return { elements, routines, apparatus, executionTypes: (executionTypes.length ? executionTypes : fallbackExecutionTypes).map((type) => ({ ...type, name: type.name === 'Na płasko' ? 'Siatka' : type.name })) };
   }, []);
   const keyCounter = useRef(0);
@@ -527,7 +527,7 @@ function ElementPicker({ entryNumber, replacedCode, catalog, showCatalog, elemen
     event?.preventDefault();
     if (!allowNonStandardCode && !parseCatalogCode(query, catalog)) { setConfirmCode(true); return; }
     setConfirmCode(false); setSaving(true); setError('');
-    try { const element = await api.createElement({ code: query.trim(), name: name.trim(), favorite, hidden: false, catalog }, allowNonStandardCode); onCreated(element); setCreating(false); setName(''); }
+    try { const element = await api.createElement({ code: query.trim(), name: name.trim(), favorite, catalog }, allowNonStandardCode); onCreated(element); setCreating(false); setName(''); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Nie udało się dodać elementu.'); }
     finally { setSaving(false); }
   }

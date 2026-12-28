@@ -460,4 +460,29 @@ Weryfikacja: `npm test` 264/264 (API 170, web 94), `npm run typecheck`, `npm run
 
 Niezweryfikowane: przytrzymanie palcem na prawdziwym telefonie, widok trenera w przeglądarce (tylko testy API), jasny motyw.
 
-Wersja 0.10.0, zacommitowana i wypchnięta na `dev` 2026-12-16 (na prośbę użytkownika); niewdrożona.
+Wersja 0.10.0, zacommitowana i wypchnięta na `dev` 2026-12-16 (na prośbę użytkownika).
+
+### Wdrożenie 0.9.0 i 0.10.0 (2026-12-16, PR #8, merge 4d79c1e)
+
+- PR utworzył i scalił użytkownik. Pierwsza próba merge'a była zablokowana przez regułę `main`, bo `checks` dla PR jeszcze trwał. `deploy.yml` sukces, `/api/health` → `0.10.0+4d79c1e`, strona 200, `/api/trainings`, `/api/admin/users` i `PUT /api/trainings/:id/name` bez logowania → 401, jedna maszyna (`started`, kontrola 1/1).
+- Kopia przed migracją na serwerze: `/data/backups/acronote-2026-12-16T10-44-48-922Z-0.10.0_4d79c1e.db` (v10).
+- Baza produkcyjna po migracji (odczyt przez `fly ssh`, tylko do odczytu): wersja 11, `integrity_check` ok, `foreign_key_check` pusty; dziesięć tabel z danymi identycznych z kopią (10 kont, 58 treningów, 433 wejścia, 849 czynności, 950 elementów w układach i połączeniach, 122 elementy, 14 układów).
+
+## Iteracja 2026-12-28 — statystyki, komunikaty, prostsze ekrany (0.11.0)
+
+Zgłoszenie użytkownika: wykres treningi × liczba wykonań elementu z podziałem na udane i nieudane; średnia elementów na trening i na wejście (tydzień/miesiąc); statystyki ocen „bez przesady” (bez wariancji i odchyleń); komunikaty nie na dole; na liście treningów tylko „Treningi”; koniec ukrywania elementów; zapis elementów tylko w przełączniku; bez „Najpewniejszych elementów”.
+
+Decyzje:
+
+- `trainingSummary` zwraca `series` (na trening: wejścia, próby, nieudane) i liczy to z już pobranych migawek zamiast osobnych zapytań na trening. Dane dostaje też trener.
+- Oceny zwraca osobna funkcja `trainingRatings`, wołana tylko w `/api/stats/summary` zawodnika. Nie dodawać jej do tras trenera ani administratora.
+- Wykres średniej na wejście ma własny zakres (8 tygodni lub 12 miesięcy), bo w okresie „Ten tydzień” byłby jednym słupkiem. Filtr „Pokaż wyniki” ukrywa ten wykres i oceny, bo nie dotyczą jednego elementu.
+- Ukrywanie elementów usunięte bez migracji: API nie czyta ani nie ustawia `elements.hidden`, więc elementy ukryte wcześniej wracają na listę. Ukrywanie miejsc lądowania i sprzętów zostaje.
+- Gwiazdka ulubionych nie pokazuje już komunikatu (sama jest potwierdzeniem). Dotknięcie komunikatu go zamyka.
+- Nowe słupki (`components/BarChart.tsx`) mają równe proporcje; w starych najwyższe słupki były spłaszczane.
+
+Weryfikacja: `npm test` 272/272 (API 173, web 99), `npm run typecheck`, `npm run build`, `npm audit` 0. Przeglądarka na osobnej bazie testowej: 375×812 (ciemny i jasny motyw) i 1280×800 (ciemny); statystyki wszystkich elementów i jednego, elementy, zapis treningu z komunikatem na górze, widok trenera bez ocen.
+
+Niezweryfikowane: prawdziwy telefon (dotykanie słupków, komunikat pod wycięciem ekranu).
+
+Stan: wersja 0.11.0 niezacommitowana i niewdrożona.

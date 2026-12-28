@@ -33,7 +33,7 @@ Testy nie używają pliku `data/acronote.db`. Każdy zestaw integracyjny otrzymu
 | T14 | Statystyki po edycji historii | Agregacja odzwierciedla nową treść bez pozostawienia starego wyniku |
 | T15 | Kilka treningów jednego dnia | Podsumowanie dnia sumuje je, zachowując odrębne treningi |
 | T16 | Tydzień i miesiąc | Granice okresu i agregacje są prawidłowe |
-| T17 | Ukrycie/usunięcie elementu | Historia oraz jej statystyki pozostają dostępne |
+| T17 | Usunięcie elementu | Historia oraz jej statystyki pozostają dostępne |
 | T18 | Zmiana/usunięcie układu | Historyczna migawka pozostaje kompletna |
 | T19 | Walidacja kodów i metadane filtrów | Poprawne kody są klasyfikowane, skróty i niejednoznaczne kody odrzucane |
 | T20 | Puste DELETE w kliencie | Żądanie nie wysyła nagłówka JSON bez ciała |
@@ -68,6 +68,7 @@ Testy nie używają pliku `data/acronote.db`. Każdy zestaw integracyjny otrzymu
 | T44 | Sprzęty | Domyślne Trampolina i DMT; lista edytowalna, zapis elementów niezmienny, nie da się ukryć ostatniego; kontrola właściciela w sprzęcie, treningu, układzie i statystykach; migawka nazwy w wejściu; statystyki, czasy i rekordy osobno na sprzęt; trener tylko odczyt; migracja v7 bazy sprzed sprzętów (`apparatus.test.ts`); dziedziczenie sprzętu w wejściach, filtr układów, wybór w statystykach (`trainingEditor.test.ts`) |
 | T45 | Ścieżka | Parser zapisu ścieżkowego (kierunek z kropek, bok, pozycja opcjonalna przy śrubie, elementy specjalne) zgodny w API i web; ten sam kod w obu zapisach; zgodność zapisu w układzie i wejściu; statystyki Ścieżki; migracja v8 (przebudowa `elements`, te same id, Ścieżka dla każdego konta, przeliczanie pól po zapisie elementu przy restarcie) (`tumbling.test.ts`, `elementCode.test.ts`, `elementFilters.test.ts`); flagi 0/1 jako wartości logiczne w kliencie (`api.test.ts`) |
 | T46 | Warianty, nieukończone, nazwa | Ten sam kod z innym opisem, konflikt przy tym samym opisie, przywracanie usuniętego wariantu; statystyki, czasy i rekordy według elementu; nieukończone wejścia w zapisie i statystykach (z filtrem sprzętu); zmiana nazwy (hasło, unikalność, logowanie); migracja v9 z bazy v8 (`variants-unfinished.test.ts`); duplikowanie wejść bez czasów (`trainingEditor.test.ts`) |
+| T49 | Statystyki na trening, oceny, elementy | Udane i nieudane próby osobno dla każdego treningu (też dwóch z jednego dnia, w połączeniu, z filtrem sprzętu, elementu i ukończonych); oceny tylko w statystykach zawodnika, brak w odpowiedzi trenera; element ukryty przed 0.11.0 znów na liście (`stats-series.test.ts`); średnie, mediany, tygodnie od poniedziałku na przełomie roku, miesiące, dni tygodnia (`statistics.test.ts`) |
 | T42 | Symbole iOS | W `.tsx`/`.css` nie ma znaków, które iOS rysuje jako emoji (`symbols.test.ts`) |
 
 ## Konta i uprawnienia
@@ -95,8 +96,8 @@ Na telefonowym rozmiarze widoku należy sprawdzić:
 6. czy sukces pojawia się dopiero po odpowiedzi API;
 7. czy główne cele dotykowe nie są zbyt małe i nie nakładają się;
 8. widok desktopowy bez poziomego przewijania głównych ekranów.
-9. filtry elementów, pusty stan zakładki „Ukryte” i przywracanie elementu;
-10. obecność obu wykresów i historii wybranego elementu;
+9. filtry elementów i pusty stan „Ulubione”;
+10. wykres udanych i nieudanych prób (także wybranego elementu), średnie, oceny i opis dotkniętego słupka; komunikaty na górze, niezasłaniające dolnych przycisków;
 11. panel administratora na koncie z rolą `admin`, bez wyświetlania danych logowania.
 12. aktywację i przełączanie profilu trenera bez wylogowania;
 13. zaproszenie w obu kierunkach przez kod oraz link/QR, podgląd nadawcy i zgodę zawodnika;

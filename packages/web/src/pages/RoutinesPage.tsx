@@ -8,7 +8,7 @@ import { catalogOf, ElementFilterControls, elementLabel, elementsOfCatalog, empt
 
 export function RoutinesPage({ setDirty }: { setDirty: (dirty: boolean) => void }) {
   const routines = useAsync(api.routines, []);
-  const elements = useAsync(() => api.elements(false), []);
+  const elements = useAsync(() => api.elements(), []);
   const apparatus = useAsync(() => api.apparatus().catch(() => [] as Apparatus[]), []);
   const [apparatusId, setApparatusId] = useState('');
   const [shown, setShown] = useState('all');

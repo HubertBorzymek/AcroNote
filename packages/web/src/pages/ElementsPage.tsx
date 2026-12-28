@@ -5,8 +5,9 @@ import type { Apparatus, ElementItem } from '../types';
 import { CodeHint, ConfirmDialog, EmptyState, ErrorState, Icon, Loading, NonStandardCodeText, PageHeader, Toast } from '../components/ui';
 import { catalogNames, parseCatalogCode, type Catalog } from '../elementCode';
 import { catalogOf, elementLabel, elementMatches, ElementFilterSelects, emptyElementFilters } from '../elementFilters';
+import { plural } from '../statistics';
 
-const blank: Omit<ElementItem, 'id'> = { code: '', name: '', favorite: false, hidden: false };
+const blank: Omit<ElementItem, 'id'> = { code: '', name: '', favorite: false };
 const STORED_CATALOG = 'acronote.elements.catalog';
 const readStored = () => { try { return localStorage.getItem(STORED_CATALOG); } catch { return null; } };
 const store = (value: Catalog) => { try { localStorage.setItem(STORED_CATALOG, value); } catch { /* not remembered */ } };
@@ -18,10 +19,10 @@ export function availableCatalogs(apparatus: Apparatus[], elements: ElementItem[
 }
 
 export function ElementsPage({ setDirty }: { setDirty: (dirty: boolean) => void }) {
-  const result = useAsync(() => api.elements(true), []);
+  const result = useAsync(() => api.elements(), []);
   const apparatus = useAsync(() => api.apparatus().catch(() => [] as Apparatus[]), []);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'active' | 'favorite' | 'hidden'>('active');
+  const [filter, setFilter] = useState<'all' | 'favorite'>('all');
   const [codeFilters, setCodeFilters] = useState(emptyElementFilters);
   const [chosenCatalog, setChosenCatalog] = useState<Catalog | null>(() => readStored() as Catalog | null);
   const [showHelp, setShowHelp] = useState(false);
@@ -39,15 +40,12 @@ export function ElementsPage({ setDirty }: { setDirty: (dirty: boolean) => void 
   const formCatalog: Catalog = editing && editing !== 'new' ? catalogOf(editing) : catalog;
   const markDirty = (value: boolean) => { setLocalDirty(value); setDirty(value); };
   const inCatalog = useMemo(() => (result.data ?? []).filter((item) => catalogOf(item) === catalog), [result.data, catalog]);
-  const filtered = useMemo(() => inCatalog.filter((item) => {
-    const category = filter === 'favorite' ? item.favorite && !item.hidden : filter === 'hidden' ? item.hidden : !item.hidden;
-    return category && elementMatches(item, query, { ...codeFilters, favoriteOnly: false });
-  }), [inCatalog, query, filter, codeFilters]);
+  const filtered = useMemo(() => inCatalog.filter((item) => elementMatches(item, query, { ...codeFilters, favoriteOnly: filter === 'favorite' })), [inCatalog, query, filter, codeFilters]);
   const codeFiltered = codeFilters.somersaults !== 'all' || codeFilters.twists !== 'all' || codeFilters.direction !== 'all' || codeFilters.position !== 'all';
 
   function chooseCatalog(value: Catalog) { setChosenCatalog(value); store(value); setCodeFilters(emptyElementFilters); }
   function open(item: ElementItem | 'new') {
-    setEditing(item); setForm(item === 'new' ? blank : { code: item.code, name: item.name ?? '', favorite: item.favorite, hidden: item.hidden }); markDirty(false);
+    setEditing(item); setForm(item === 'new' ? blank : { code: item.code, name: item.name ?? '', favorite: item.favorite }); markDirty(false);
   }
   function close() {
     if (dirty && !window.confirm('Masz niezapisane zmiany. Czy na pewno chcesz je odrzucić?')) return;
@@ -65,8 +63,9 @@ export function ElementsPage({ setDirty }: { setDirty: (dirty: boolean) => void 
     } catch (reason) { setMessage(reason instanceof Error ? reason.message : 'Nie udało się zapisać elementu.'); }
     finally { setSaving(false); }
   }
-  async function toggle(item: ElementItem, field: 'favorite' | 'hidden') {
-    try { await api.updateElement(item.id, { code: item.code, name: item.name, favorite: field === 'favorite' ? !item.favorite : item.favorite, hidden: field === 'hidden' ? !item.hidden : item.hidden }); await result.reload(); setMessage(field === 'hidden' ? (item.hidden ? 'Element został przywrócony.' : 'Element został ukryty.') : 'Zapisano zmianę.'); }
+  async function toggleFavorite(item: ElementItem) {
+    // The star itself shows the result, so there is no message to cover the page.
+    try { await api.updateElement(item.id, { code: item.code, name: item.name, favorite: !item.favorite }); result.setData((result.data ?? []).map((other) => other.id === item.id ? { ...other, favorite: !item.favorite } : other)); }
     catch (reason) { setMessage(reason instanceof Error ? reason.message : 'Nie udało się zapisać zmiany.'); }
   }
   async function remove(item: ElementItem) {
@@ -83,19 +82,19 @@ export function ElementsPage({ setDirty }: { setDirty: (dirty: boolean) => void 
   if (result.loading || apparatus.loading) return <Loading/>;
   if (result.error) return <ErrorState message={result.error} retry={result.reload}/>;
   return <div className="page">
-    <PageHeader title="Moje elementy" eyebrow={`${inCatalog.filter((x) => !x.hidden).length} aktywnych${catalogs.length > 1 ? ` · ${catalogNames[catalog]}` : ''}`} action={<button className="button primary compact" onClick={() => open('new')}><Icon name="plus"/> Dodaj</button>}/>
+    <PageHeader title="Moje elementy" eyebrow={plural(inCatalog.length, 'element', 'elementy', 'elementów')} action={<button className="button primary compact" onClick={() => open('new')}><Icon name="plus"/> Dodaj</button>}/>
     {catalogs.length > 1 && <div className="filter-row catalog-switch" role="group" aria-label="Zapis elementów">{catalogs.map((item) => <button key={item} className={catalog === item ? 'active' : ''} aria-pressed={catalog === item} onClick={() => chooseCatalog(item)}>{catalogNames[item]}</button>)}</div>}
     <div className="search"><Icon name="search"/><input aria-label="Szukaj elementów" placeholder="Szukaj po kodzie lub nazwie" value={query} onChange={(e) => setQuery(e.target.value)}/>{query && <button onClick={() => setQuery('')} aria-label="Wyczyść">×</button>}</div>
     <div className="filter-row">
-      {([['active', 'Wszystkie'], ['favorite', 'Ulubione'], ['hidden', 'Ukryte']] as const).map(([key, label]) => <button className={filter === key ? 'active' : ''} onClick={() => setFilter(key)} key={key}>{label}</button>)}
+      {([['all', 'Wszystkie'], ['favorite', 'Ulubione']] as const).map(([key, label]) => <button className={filter === key ? 'active' : ''} onClick={() => setFilter(key)} key={key}>{label}</button>)}
     </div>
     <div className="element-tools"><ElementFilterSelects value={codeFilters} onChange={setCodeFilters} catalog={catalog}/><button onClick={() => setShowHelp(!showHelp)}>{showHelp ? 'Ukryj ściągawkę' : 'Jak czytać kod?'}</button></div>
     {showHelp && (catalog === 'tumbling' ? <TumblingHelp/> : <TrampolineHelp/>)}
-    {filtered.length === 0 ? <EmptyState icon="spark" title={filter === 'hidden' && !query ? 'Nie masz ukrytych elementów' : query || codeFiltered ? 'Brak wyników' : 'Tu pojawią się Twoje elementy'} description={filter === 'hidden' && !query ? 'Ukryte elementy nie pokazują się podczas układania treningu. Gdy coś ukryjesz, możesz to tutaj przywrócić.' : query ? 'Spróbuj zmienić wyszukiwanie lub filtry.' : catalog === 'tumbling' ? 'Dodaj pierwszy element ścieżkowy, np. 0o albo rundak (.' : 'Dodaj pierwszy kod, aby użyć go w treningu i układach.'} action={filter !== 'hidden' && !query && <button className="button primary" onClick={() => open('new')}>Dodaj pierwszy element</button>}/>
-      : <div className="element-grid">{filtered.map((item) => <article className={`element-card ${item.hidden ? 'muted' : ''}`} key={item.id}>
-        <button className={`favorite ${item.favorite ? 'active' : ''}`} aria-label={item.favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'} onClick={() => void toggle(item, 'favorite')}>★</button>
+    {filtered.length === 0 ? <EmptyState icon="spark" title={query || codeFiltered ? 'Brak wyników' : filter === 'favorite' && inCatalog.length ? 'Nie masz ulubionych elementów' : 'Tu pojawią się Twoje elementy'} description={query || codeFiltered ? 'Spróbuj zmienić wyszukiwanie lub filtry.' : filter === 'favorite' && inCatalog.length ? 'Dotknij gwiazdki przy elemencie, aby dodać go do ulubionych.' : catalog === 'tumbling' ? 'Dodaj pierwszy element ścieżkowy, np. 0o albo rundak (.' : 'Dodaj pierwszy kod, aby użyć go w treningu i układach.'} action={!inCatalog.length && !query && <button className="button primary" onClick={() => open('new')}>Dodaj pierwszy element</button>}/>
+      : <div className="element-grid">{filtered.map((item) => <article className="element-card" key={item.id}>
+        <button className={`favorite ${item.favorite ? 'active' : ''}`} aria-label={item.favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'} onClick={() => void toggleFavorite(item)}>★</button>
         <button className="element-main" onClick={() => open(item)}><strong>{item.code}</strong><span>{elementLabel(item, 'Bez nazwy własnej')}</span>{!parseCatalogCode(item.code, catalogOf(item)) && <small className="code-flag">kod spoza notacji</small>}</button>
-        <div className="card-actions"><button onClick={() => open(item)}>Edytuj</button><button onClick={() => void toggle(item, 'hidden')}>{item.hidden ? 'Przywróć' : 'Ukryj'}</button><button className="danger-link" onClick={() => void remove(item)}>Usuń</button></div>
+        <div className="card-actions"><button onClick={() => open(item)}>Edytuj</button><button className="danger-link" onClick={() => void remove(item)}>Usuń</button></div>
       </article>)}</div>}
 
     {editing && <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}><section className="sheet" role="dialog" aria-modal="true">

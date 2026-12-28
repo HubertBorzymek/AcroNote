@@ -37,7 +37,6 @@ export interface ElementItem {
   code: string;
   name?: string | null;
   favorite: boolean;
-  hidden: boolean;
   /** Notation of the element: trampoline/DMT or tumbling (missing = trampoline). */
   catalog?: 'trampoline' | 'tumbling';
 }
@@ -175,6 +174,19 @@ export interface StatsPoint {
   elements: number;
 }
 
+/** One training in the statistics (of the chosen element, or of all of them). */
+export interface TrainingPoint {
+  trainingId: ID;
+  date: string;
+  name?: string | null;
+  entries: number;
+  elements: number;
+  /** Part of `elements` that did not work out. */
+  failed: number;
+}
+
+export interface TrainingRating { date: string; rating: number }
+
 export interface StatsSummary {
   entries: number;
   /** Entries with an unfinished element (counted calmly, not as failures). */
@@ -189,6 +201,10 @@ export interface StatsSummary {
   /** `failed`: elements marked as unfinished (each one attempt that did not work out). */
   byElement: Array<{ key: string; elementId?: ID; code: string; name: string | null; count: number; failed: number; landings: LandingCount[] }>;
   timeline: StatsPoint[];
+  /** Every training of the period, oldest first. */
+  series: TrainingPoint[];
+  /** Private: the server sends it only to the athlete, never to a coach. */
+  ratings: TrainingRating[];
   byLanding: LandingCount[];
   landingByCode: Array<{ code: string; landings: LandingCount[] }>;
 }
