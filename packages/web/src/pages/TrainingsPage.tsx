@@ -18,8 +18,6 @@ function summarize(training: Training) {
 /** "Trening" unless the athlete gave it a name. */
 export const trainingName = (training: Pick<Training, 'name'>) => training.name?.trim() || 'Trening';
 
-const renamedMessage = 'Nazwa treningu została zmieniona.';
-
 /** Only one training can be renamed at a time. */
 export const renameBlocked = (selected: number) => selected > 1 ? 'Zaznaczono kilka treningów — nazwę można zmienić tylko jednemu.' : null;
 
@@ -67,9 +65,9 @@ export function TrainingsPage({ setDirty }: { setDirty: (dirty: boolean) => void
   const blocked = renameBlocked(selection?.size ?? 0);
   // One way to add a training: the "Nowy" button (top right; pinned above the bottom bar on phones).
   return <div className="page trainings-page">
-    <PageHeader title="Treningi" eyebrow="Twój dziennik" action={selection ? undefined : <button className="button primary compact new-training" onClick={() => setEditing('new')}><Icon name="plus"/> Nowy</button>}/>
+    <PageHeader title="Treningi" action={selection ? undefined : <button className="button primary compact new-training" onClick={() => setEditing('new')}><Icon name="plus"/> Nowy</button>}/>
     {!grouped.length ? <EmptyState icon="journal" title="Zacznij prowadzić dziennik" description="Dotknij „Nowy”, a każde wejście i wykonany element trafią do Twojej historii."/>
-      : <section className="timeline"><div className="timeline-heading"><h2>Historia treningów</h2><small>przytrzymaj trening, aby zmienić nazwę</small></div>{grouped.map(([date, trainings]) => <div className="day-group" key={date}>
+      : <section className="timeline" aria-label="Lista treningów">{grouped.map(([date, trainings]) => <div className="day-group" key={date}>
         <div className="day-heading"><time>{new Intl.DateTimeFormat('pl-PL', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</time><span>{trainings.length} {trainings.length === 1 ? 'trening' : 'treningi'}</span></div>
         {trainings.map((training) => { const summary = training.summary ?? summarize(training); const picked = !!selection?.has(training.id); return <button className={`training-card ${picked ? 'selected' : ''}`} key={training.id} aria-pressed={selection ? picked : undefined} {...longPress.handlers(training.id)} onClick={() => { if (longPress.consumed()) return; if (selection) toggleSelected(training.id); else open(training); }}><span className="training-index">{selection ? (picked ? <Icon name="check"/> : '') : summary.entries}</span><div><strong>{trainingName(training)}</strong><small>{summary.entries} wejść · {summary.elements} wykonań elementów{completedText(summary.entries, summary.unfinished ?? 0) ? ` · ${completedText(summary.entries, summary.unfinished ?? 0)}` : ''}{showApparatus && training.apparatusNames?.length ? ` · ${training.apparatusNames.join(', ')}` : ''}</small></div>{training.rating != null && <span className="rating-badge" aria-label={`Ocena ${training.rating} na 10`}>{training.rating}/10</span>}<span className="chevron">›</span></button>; })}
       </div>)}</section>}
@@ -77,7 +75,7 @@ export function TrainingsPage({ setDirty }: { setDirty: (dirty: boolean) => void
       <button className="button secondary" onClick={() => setSelection(null)}>Anuluj</button>
       <button className="button primary" disabled={!!blocked} aria-describedby={blocked ? 'rename-blocked' : undefined} onClick={() => setRenaming(result.data?.find((item) => selection.has(item.id)) ?? null)}>Zmień nazwę</button>
     </div></div>}
-    {renaming && <RenameDialog training={renaming} onClose={() => setRenaming(null)} onRenamed={(name) => { result.setData((result.data ?? []).map((item) => item.id === renaming.id ? { ...item, name } : item)); setRenaming(null); setSelection(null); setMessage(renamedMessage); }}/>}
-    {message && <Toast message={message} autoHideMs={message === renamedMessage ? 3000 : undefined} onClose={() => setMessage('')}/>}
+    {renaming && <RenameDialog training={renaming} onClose={() => setRenaming(null)} onRenamed={(name) => { result.setData((result.data ?? []).map((item) => item.id === renaming.id ? { ...item, name } : item)); setRenaming(null); setSelection(null); setMessage('Nazwa treningu została zmieniona.'); }}/>}
+    {message && <Toast message={message} kind={message.startsWith('Nie') ? 'error' : 'success'} onClose={() => setMessage('')}/>}
   </div>;
 }

@@ -47,11 +47,10 @@ describe('elementy i administracja', () => {
     expect(db.prepare('SELECT code,user_id FROM elements WHERE id=?').get(foreign)).toEqual({code:'4o',user_id:other});
   });
 
-  it('waliduje, wylicza i filtruje kod oraz poprawnie obsługuje ukryte',async()=>{
+  it('waliduje, wylicza i filtruje kod',async()=>{
     expect((await app.inject({method:'POST',url:'/api/elements',headers:auth(userCookie),payload:{code:'121o'}})).statusCode).toBe(400);
-    const created=await app.inject({method:'POST',url:'/api/elements',headers:auth(userCookie),payload:{code:'831o',hidden:true}});expect(created.statusCode).toBe(201);expect(created.json()).toMatchObject({quarterCount:8,saltoCount:2,totalTwists:2,direction:'back'});
-    expect((await app.inject({method:'GET',url:'/api/elements',headers:auth(userCookie)})).json()).toEqual([]);
-    expect((await app.inject({method:'GET',url:'/api/elements?hidden=true&totalTwists=2&direction=back&position=o',headers:auth(userCookie)})).json()).toHaveLength(1);
+    const created=await app.inject({method:'POST',url:'/api/elements',headers:auth(userCookie),payload:{code:'831o'}});expect(created.statusCode).toBe(201);expect(created.json()).toMatchObject({quarterCount:8,saltoCount:2,totalTwists:2,direction:'back'});
+    expect((await app.inject({method:'GET',url:'/api/elements?totalTwists=2&direction=back&position=o',headers:auth(userCookie)})).json()).toHaveLength(1);
   });
 
   it('zwraca użycie tylko dla aktywnych układów',async()=>{

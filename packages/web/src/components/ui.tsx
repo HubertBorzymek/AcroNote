@@ -42,14 +42,14 @@ export function EmptyState({ icon, title, description, action }: { icon: IconNam
   return <div className="state empty"><span className="empty-icon"><Icon name={icon}/></span><h2>{title}</h2><p>{description}</p>{action}</div>;
 }
 
-/** `autoHideMs`: the message closes by itself (short confirmations like "Zapisano"). */
-export function Toast({ message, kind = 'success', onClose, autoHideMs }: { message: string; kind?: 'success' | 'error'; onClose: () => void; autoHideMs?: number }) {
+/** Shown at the top, so it never covers the buttons at the bottom. Confirmations close by themselves; errors wait for a touch. */
+export function Toast({ message, kind = 'success', onClose, autoHideMs = kind === 'success' ? Math.max(4000, message.length * 70) : undefined }: { message: string; kind?: 'success' | 'error'; onClose: () => void; autoHideMs?: number }) {
   useEffect(() => {
     if (!autoHideMs) return;
     const timer = setTimeout(onClose, autoHideMs);
     return () => clearTimeout(timer);
   }, [message, autoHideMs]);
-  return <div className={`toast ${kind}`} role="status"><span>{kind === 'success' ? <Icon name="check"/> : '!'}</span><p>{message}</p><button aria-label="Zamknij" onClick={onClose}>×</button></div>;
+  return <div className={`toast ${kind}`} role="status" onClick={onClose}><span>{kind === 'success' ? <Icon name="check"/> : '!'}</span><p>{message}</p><button aria-label="Zamknij" onClick={onClose}>×</button></div>;
 }
 
 export function Counter({ value, onChange, label = 'Liczba powtórzeń', disabled = false }: { value: number; onChange: (value: number) => void; label?: string; disabled?: boolean }) {

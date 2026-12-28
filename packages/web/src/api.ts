@@ -37,7 +37,7 @@ const apiId = (value: string | undefined) => value && /^\d+$/.test(value) ? Numb
 const mapUser = (user: User & { id: unknown }): User => ({ ...user, id: String(user.id) });
 const mapIds = <T extends { id: unknown }>(items: T[]) => items.map((item) => ({ ...item, id: String(item.id) }));
 // SQLite returns 0/1: as booleans, so `item.favorite && …` never renders a stray "0".
-const mapElement = (item: Omit<ElementItem, 'id'> & { id: unknown }): ElementItem => ({ ...item, id: String(item.id), favorite: Boolean(item.favorite), hidden: Boolean(item.hidden) });
+const mapElement = (item: Omit<ElementItem, 'id'> & { id: unknown }): ElementItem => ({ ...item, id: String(item.id), favorite: Boolean(item.favorite) });
 function landingCounts(value: unknown): LandingCount[] {
   if (Array.isArray(value)) return value.map((item) => ({ name: String(item.name ?? item.executionTypeName ?? item.landing ?? 'Inne'), count: Number(item.count ?? 0) }));
   if (value && typeof value === 'object') return Object.entries(value as Record<string, unknown>).map(([name, count]) => ({ name, count: Number(count) }));
@@ -85,6 +85,8 @@ function mapStats(raw: Record<string, unknown>): StatsSummary {
     // Per element: variants of one code (e.g. 40o from the back) are separate rows.
     byElement: ((raw.byElement ?? []) as Array<Record<string, unknown>>).map((item) => ({ key: String(item.key), elementId: id(item.elementId), code: String(item.code), name: (item.name as string | null) ?? null, count: Number(item.count ?? 0), failed: Number(item.failed ?? 0), landings: landingCounts(item.landings) })),
     timeline: ((raw.timeline ?? []) as Array<Record<string, unknown>>).map((point) => ({ date: String(point.date), entries: Number(point.entries ?? 0), elements: Number(point.totalElements ?? point.elements ?? 0) })),
+    series: ((raw.series ?? []) as Array<Record<string, unknown>>).map((point) => ({ trainingId: String(point.trainingId), date: String(point.date), name: (point.name as string | null) ?? null, entries: Number(point.entries ?? 0), elements: Number(point.totalElements ?? 0), failed: Number(point.failed ?? 0) })),
+    ratings: ((raw.ratings ?? []) as Array<Record<string, unknown>>).map((item) => ({ date: String(item.date), rating: Number(item.rating) })),
     byLanding: landingCounts(raw.byLanding ?? raw.landings),
     landingByCode: Array.isArray(raw.landingByCode) ? (raw.landingByCode as Array<Record<string, unknown>>).map((item) => ({ code: String(item.code), landings: landingCounts(item.landings ?? item.byLanding) })) : Object.entries((raw.landingByCode ?? {}) as Record<string, unknown>).map(([code, value]) => ({ code, landings: landingCounts(value) })) };
 }
@@ -98,7 +100,7 @@ export const api = {
   changeUsername: async (username: string, password: string) => mapUser(await request<User & { id: unknown }>('/auth/username', { method: 'PUT', ...json({ username, password }) })),
   updateProfiles: async (athleteEnabled: boolean, coachEnabled: boolean) => mapUser(await request<User & { id: unknown }>('/profile', { method: 'PUT', ...json({ athleteEnabled, coachEnabled }) })),
 
-  elements: async (includeHidden = false) => (await request<Array<Omit<ElementItem, 'id'> & { id: unknown }>>(`/elements${includeHidden ? '?hidden=all' : ''}`)).map(mapElement),
+  elements: async () => (await request<Array<Omit<ElementItem, 'id'> & { id: unknown }>>('/elements')).map(mapElement),
   // allowNonStandardCode: the user confirmed a code outside the notation (e.g. 4o).
   createElement: async (input: Omit<ElementItem, 'id'>, allowNonStandardCode = false) => { const item = await request<Omit<ElementItem, 'id'> & { id: unknown }>('/elements', { method: 'POST', ...json({ ...input, allowNonStandardCode }) }); return mapElement(item); },
   updateElement: (elementId: string, input: Omit<ElementItem, 'id'>, allowNonStandardCode = false) => request<void>(`/elements/${elementId}`, { method: 'PUT', ...json({ ...input, allowNonStandardCode }) }),

@@ -106,6 +106,8 @@ Statystyki są wyprowadzane z zapisanych czynności i ich migawek:
 - pełne układy, pełne zmodyfikowane wykonania i fragmenty są klasyfikowane z danych zapisanych w czynności, a nie z aktualnego szablonu.
 - statystyki miejsc lądowania liczą pojedyncze elementy bezpośrednie i każdą pozycję migawki układu osobno; można je filtrować po kodzie.
 
+Kolumna `elements.hidden` pozostaje w bazie dla kompatybilności, ale od 0.11.0 listy elementów jej nie czytają. Oceny (`ratings`) dokłada wyłącznie trasa `/api/stats/summary` zawodnika; wspólna z trenerem funkcja `trainingSummary` ich nie zna.
+
 Agregacje dzienne, tygodniowe i miesięczne używają daty kalendarzowej treningu. Na obecnym etapie obliczenia mogą być wykonywane zapytaniem na żądanie; materializowane statystyki byłyby przedwczesną optymalizacją i utrudniałyby poprawną edycję historii.
 
 Oś czasu agreguje wiele treningów tej samej daty do jednego punktu. Opcjonalny filtr elementu uwzględnia jego wystąpienia bezpośrednie oraz wszystkie pozycje zapisanych migawek układów, w tym duplikaty.

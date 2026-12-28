@@ -4,19 +4,28 @@
 
 ## Stan bieżący
 
-**Aktualizacja:** 2026-12-16
+**Aktualizacja:** 2026-12-28
 
-**Etap:** produkcja działa na Fly.io w wersji 0.8.0 (baza v10, PR #7, wdrożona 2026-11-26).
+**Etap:** produkcja działa na Fly.io w wersji 0.10.0 (baza v11, PR #8, wdrożona 2026-12-16 razem z 0.9.0).
 
 **Weryfikacja 0.8.0:** 252 testy automatyczne (API 165, web 87), kontrola typów, build, audyt 0, migracja v10 w teście i na testowej kopii v9, test przeglądarkowy 375×812. Migracja v10 sprawdzona na kopii produkcji przed wdrożeniem i na produkcji po nim. Niezweryfikowane: przeciąganie palcem na iPhonie.
 
-## Wersja 0.10.0 — zmiana elementu, nazwy treningów, wierny duplikat (niewdrożona)
+## Wersja 0.11.0 — statystyki udanych prób, średnie i oceny, prostsze ekrany (niewdrożona)
+
+- Wykres na kolejne treningi: pełna część słupka to udane, pusta to nieudane; dla jednego elementu albo wszystkich.
+- Średnia elementów na trening i na wejście, wykres średniej na wejście tygodniami lub miesiącami.
+- Oceny treningów: średnia, mediana, dni tygodnia; tylko dla zawodnika.
+- Komunikaty na górze ekranu; potwierdzenia znikają same.
+- Usunięte: „Najpewniejsze elementy”, ukrywanie elementów, zbędne nagłówki listy treningów i strony elementów.
+- Bez migracji bazy (nadal v11).
+
+## Wersja 0.10.0 — zmiana elementu, nazwy treningów, wierny duplikat (wdrożona 2026-12-16)
 
 - Element w dodanej pozycji i w połączeniu można zmienić na inny bez usuwania; zostają wykonania, lądowanie, czas i oznaczenie.
 - Treningi nazywają się „Trening” bez numeru; przytrzymanie na liście pozwala zmienić nazwę jednego (migracja v11).
 - Duplikaty wejść i pozycji zachowują „nieukończony”; nadal bez czasów.
 
-## Wersja 0.9.0 — nieukończony ×N, szablon układu jak wejście (niewdrożona)
+## Wersja 0.9.0 — nieukończony ×N, szablon układu jak wejście (wdrożona razem z 0.10.0)
 
 - „Nie wyszedł” przy ×N znaczy: nie wyszedł w każdym wykonaniu (np. połączenie ×3 z nieudanym ostatnim elementem to jedna pozycja i 3 nieudane próby). Przy zaznaczaniu na ×N pytanie: we wszystkich czy w jednym (rozdzielenie).
 - Elementy szablonu układu: przytrzymanie zaznacza, „Duplikuj”/„Usuń”, uchwyt zmienia kolejność — w zakładce *Układy* i w „Edytuj szablon” w treningu.
