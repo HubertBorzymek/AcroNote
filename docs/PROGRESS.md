@@ -6,11 +6,19 @@
 
 **Aktualizacja:** 2026-12-28
 
-**Etap:** produkcja działa na Fly.io w wersji 0.10.0 (baza v11, PR #8, wdrożona 2026-12-16 razem z 0.9.0).
+**Etap:** produkcja działa na Fly.io w wersji 0.11.0 (baza v11, PR #9, wdrożona 2026-12-28).
 
 **Weryfikacja 0.8.0:** 252 testy automatyczne (API 165, web 87), kontrola typów, build, audyt 0, migracja v10 w teście i na testowej kopii v9, test przeglądarkowy 375×812. Migracja v10 sprawdzona na kopii produkcji przed wdrożeniem i na produkcji po nim. Niezweryfikowane: przeciąganie palcem na iPhonie.
 
-## Wersja 0.11.0 — statystyki udanych prób, średnie i oceny, prostsze ekrany (niewdrożona)
+## Wersja 0.11.1 — prostsza lista treningów (niewdrożona)
+
+- Karta treningu bez liczby wejść z lewej, tekst do lewej krawędzi; opis łamie się tylko całymi częściami („ukończone 4 z 9” razem).
+- Liczba treningów przy dacie tylko wtedy, gdy tego dnia był więcej niż jeden. To samo na liście u trenera.
+- Zaznaczanie do zmiany nazwy: kółko z ptaszkiem po prawej, zamiast strzałki.
+- Poprawna odmiana: „1 wejście”, „3 wejścia”, „5 wejść”.
+- Bez migracji bazy. 273 testy (API 173, web 100), typy, build i audyt 0; przeglądarka 375, 320 i 1280 px. Niezweryfikowane na prawdziwym telefonie.
+
+## Wersja 0.11.0 — statystyki udanych prób, średnie i oceny, prostsze ekrany (wdrożona 2026-12-28)
 
 - Wykres na kolejne treningi: pełna część słupka to udane, pusta to nieudane; dla jednego elementu albo wszystkich.
 - Średnia elementów na trening i na wejście, wykres średniej na wejście tygodniami lub miesiącami.

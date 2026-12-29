@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averages, formatAverage, mean, median, periodStart, plural, ratingSummary, trend, weekday } from './statistics';
+import { averages, elementsWord, entriesText, performedText, formatAverage, mean, median, periodStart, plural, ratingSummary, trend, weekday } from './statistics';
 import { attemptsText } from './pages/StatsPage';
 
 const point = (date: string, entries: number, elements: number, failed = 0) => ({ trainingId: `${date}-${entries}`, date, entries, elements, failed });
@@ -10,6 +10,12 @@ describe('średnie w statystykach', () => {
     expect(median([9, 1, 8])).toBe(8); expect(median([10, 1, 6, 7])).toBe(6.5); expect(median([])).toBeNull();
     expect(formatAverage(7.25)).toBe('7,3'); expect(formatAverage(8)).toBe('8'); expect(formatAverage(null)).toBe('—');
     expect([1, 3, 5, 12, 22].map((count) => plural(count, 'ocena', 'oceny', 'ocen'))).toEqual(['1 ocena', '3 oceny', '5 ocen', '12 ocen', '22 oceny']);
+  });
+
+  it('odmiana wejść, wykonań i elementów', () => {
+    expect([0, 1, 2, 4, 5, 12, 21, 22].map(entriesText)).toEqual(['0 wejść', '1 wejście', '2 wejścia', '4 wejścia', '5 wejść', '12 wejść', '21 wejść', '22 wejścia']);
+    expect([1, 3, 75].map((count) => performedText(count))).toEqual(['1 wykonanie elementów', '3 wykonania elementów', '75 wykonań elementów']);
+    expect([1, 2, 13].map(elementsWord)).toEqual(['element', 'elementy', 'elementów']);
   });
 
   it('elementy na trening i na wejście; pusty trening nie zaniża średniej', () => {

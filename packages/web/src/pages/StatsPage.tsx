@@ -7,7 +7,7 @@ import { formatTime, formatTimeDelta } from '../time';
 import { catalogOf, elementLabel } from '../elementFilters';
 import { completedText, percent, successText } from '../completion';
 import { BarChart } from '../components/BarChart';
-import { averages, formatAverage, periodStart, plural, ratingSummary, trend, trendLength, type TrendUnit } from '../statistics';
+import { averages, entriesText, formatAverage, periodStart, plural, ratingSummary, trend, trendLength, type TrendUnit } from '../statistics';
 
 const shortDate = (date: string) => new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`));
 
@@ -137,7 +137,7 @@ function StatsView({ coachAthleteId, embedded = false, refreshKey = 0, apparatus
     {!selected && <EntryTrend coachAthleteId={coachAthleteId} apparatusId={apparatusId} finishedOnly={finishedOnly} refreshKey={refreshKey}/>}
     {!selected && result.data.ratings.length > 0 && <RatingStats ratings={result.data.ratings}/>}
     {!!timeItems.length && <TimeStatsSection items={timeItems} recentDays={times.data!.recentDays} showApparatus={shown === 'all' && visibleApparatus.length > 1}/>}
-    <section className="chart-card"><header><div><span>Regularność</span><h2>Wejścia w czasie</h2></div></header>{result.data.timeline.length ? <BarChart label="Liczba wejść w kolejnych dniach" bars={result.data.timeline.map((point) => ({ key: point.date, label: shortDate(point.date), value: point.entries, detail: `${longDate(point.date)}: ${plural(point.entries, 'wejście', 'wejścia', 'wejść')}` }))}/> : <p className="chart-empty">W tym okresie nie ma jeszcze zapisanych wejść.</p>}</section>
+    <section className="chart-card"><header><div><span>Regularność</span><h2>Wejścia w czasie</h2></div></header>{result.data.timeline.length ? <BarChart label="Liczba wejść w kolejnych dniach" bars={result.data.timeline.map((point) => ({ key: point.date, label: shortDate(point.date), value: point.entries, detail: `${longDate(point.date)}: ${entriesText(point.entries)}` }))}/> : <p className="chart-empty">W tym okresie nie ma jeszcze zapisanych wejść.</p>}</section>
     <section className="landing-stats"><header><div><span>Miejsca lądowania</span><h2>{selected ? `Gdzie lądował element ${selected.code}?` : 'Gdzie kończyły się elementy?'}</h2></div><small>W układach liczymy lądowanie każdego elementu osobno.</small></header>{landingData.length ? <div>{landingData.map((item) => <article key={item.name}><div><strong>{item.name}</strong><span>{item.count}× · {landingTotal ? Math.round(item.count / landingTotal * 100) : 0}%</span></div><i><b style={{ width: `${landingTotal ? item.count / landingTotal * 100 : 0}%` }}/></i></article>)}</div> : <p className="chart-empty">Brak informacji o miejscach lądowania w tym okresie.</p>}</section>
     <section className="ranking"><header><div><span>Najczęściej wykonywane</span><h2>Elementy</h2></div></header>{ranking.length ? ranking.slice(0, 12).map((item, index) => <div className="rank-row" key={item.key}><span>{index + 1}</span><strong>{item.code}{item.name && <small className="variant-name"> {item.name}</small>}</strong><div><i style={{ width: `${item.count / ranking[0].count * 100}%` }}/></div><b>{item.count}×</b></div>) : <p className="chart-empty">Brak wykonanych elementów.</p>}</section>
   </div>;

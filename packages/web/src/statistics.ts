@@ -14,11 +14,21 @@ export function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-/** Polish plural: plural(3, 'wejście', 'wejścia', 'wejść') → "3 wejścia". */
-export function plural(count: number, one: string, few: string, many: string) {
+/** The Polish plural form alone, for places that style the number separately. */
+export function pluralWord(count: number, one: string, few: string, many: string) {
   const lastTwo = count % 100; const last = count % 10;
-  return `${count} ${count === 1 ? one : last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14) ? few : many}`;
+  return count === 1 ? one : last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14) ? few : many;
 }
+
+/** Polish plural: plural(3, 'ocena', 'oceny', 'ocen') → "3 oceny". */
+export const plural = (count: number, one: string, few: string, many: string) => `${count} ${pluralWord(count, one, few, many)}`;
+
+export const entriesWord = (count: number) => pluralWord(count, 'wejście', 'wejścia', 'wejść');
+export const elementsWord = (count: number) => pluralWord(count, 'element', 'elementy', 'elementów');
+/** "1 wejście", "3 wejścia", "5 wejść". */
+export const entriesText = (count: number) => `${count} ${entriesWord(count)}`;
+/** "1 wykonanie elementów", "3 wykonania elementów", "5 wykonań elementów". */
+export const performedText = (count: number, what = 'elementów') => `${plural(count, 'wykonanie', 'wykonania', 'wykonań')} ${what}`;
 
 /** Totals with averages; only trainings that hold something count (an empty training does not lower the average). */
 export function averages(points: Pick<TrainingPoint, 'entries' | 'elements'>[]) {

@@ -5,7 +5,7 @@ import type { Training } from '../types';
 import { EmptyState, ErrorState, Icon, Loading, PageHeader, Toast } from '../components/ui';
 import { useLongPress } from '../components/sortable';
 import { TrainingEditor } from './TrainingEditor';
-import { completedText } from '../completion';
+import { DayCount, TrainingMeta } from '../components/TrainingMeta';
 
 function summarize(training: Training) {
   let elements = 0;
@@ -68,8 +68,8 @@ export function TrainingsPage({ setDirty }: { setDirty: (dirty: boolean) => void
     <PageHeader title="Treningi" action={selection ? undefined : <button className="button primary compact new-training" onClick={() => setEditing('new')}><Icon name="plus"/> Nowy</button>}/>
     {!grouped.length ? <EmptyState icon="journal" title="Zacznij prowadzić dziennik" description="Dotknij „Nowy”, a każde wejście i wykonany element trafią do Twojej historii."/>
       : <section className="timeline" aria-label="Lista treningów">{grouped.map(([date, trainings]) => <div className="day-group" key={date}>
-        <div className="day-heading"><time>{new Intl.DateTimeFormat('pl-PL', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</time><span>{trainings.length} {trainings.length === 1 ? 'trening' : 'treningi'}</span></div>
-        {trainings.map((training) => { const summary = training.summary ?? summarize(training); const picked = !!selection?.has(training.id); return <button className={`training-card ${picked ? 'selected' : ''}`} key={training.id} aria-pressed={selection ? picked : undefined} {...longPress.handlers(training.id)} onClick={() => { if (longPress.consumed()) return; if (selection) toggleSelected(training.id); else open(training); }}><span className="training-index">{selection ? (picked ? <Icon name="check"/> : '') : summary.entries}</span><div><strong>{trainingName(training)}</strong><small>{summary.entries} wejść · {summary.elements} wykonań elementów{completedText(summary.entries, summary.unfinished ?? 0) ? ` · ${completedText(summary.entries, summary.unfinished ?? 0)}` : ''}{showApparatus && training.apparatusNames?.length ? ` · ${training.apparatusNames.join(', ')}` : ''}</small></div>{training.rating != null && <span className="rating-badge" aria-label={`Ocena ${training.rating} na 10`}>{training.rating}/10</span>}<span className="chevron">›</span></button>; })}
+        <div className="day-heading"><time>{new Intl.DateTimeFormat('pl-PL', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`))}</time><DayCount count={trainings.length}/></div>
+        {trainings.map((training) => { const summary = training.summary ?? summarize(training); const picked = !!selection?.has(training.id); return <button className={`training-card ${picked ? 'selected' : ''}`} key={training.id} aria-pressed={selection ? picked : undefined} {...longPress.handlers(training.id)} onClick={() => { if (longPress.consumed()) return; if (selection) toggleSelected(training.id); else open(training); }}><div><strong>{trainingName(training)}</strong><TrainingMeta entries={summary.entries} elements={summary.elements} unfinished={summary.unfinished} apparatus={showApparatus ? training.apparatusNames : []}/></div>{training.rating != null && <span className="rating-badge" aria-label={`Ocena ${training.rating} na 10`}>{training.rating}/10</span>}{selection ? <span className="training-check">{picked && <Icon name="check"/>}</span> : <span className="chevron">›</span>}</button>; })}
       </div>)}</section>}
     {selection && <div className="sticky-save selection-bar training-selection"><span><strong>{selection.size}</strong> {selection.size === 1 ? 'zaznaczony' : 'zaznaczone'}{blocked && <small id="rename-blocked" role="status">{blocked}</small>}</span><div>
       <button className="button secondary" onClick={() => setSelection(null)}>Anuluj</button>
