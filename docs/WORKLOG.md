@@ -485,4 +485,18 @@ Weryfikacja: `npm test` 272/272 (API 173, web 99), `npm run typecheck`, `npm run
 
 Niezweryfikowane: prawdziwy telefon (dotykanie słupków, komunikat pod wycięciem ekranu).
 
-Stan: wersja 0.11.0 niezacommitowana i niewdrożona.
+Wersja 0.11.0, zacommitowana (`7bb85f0`) i wypchnięta na `dev` na prośbę użytkownika.
+
+### Wdrożenie 0.11.0 (2026-12-28, PR #9, merge fe19ee3)
+
+- PR utworzył i scalił użytkownik. `deploy.yml` sukces, `/api/health` → `0.11.0+fe19ee3`, strona 200 z nowym ekranem statystyk; `/api/trainings`, `/api/stats/summary`, `/api/elements`, `/api/admin/users` i statystyki trenera bez logowania → 401.
+- Bez migracji bazy (nadal v11). Niezweryfikowane: liczba maszyn i zawartość bazy, bo sesja `flyctl` na komputerze wygasła (`fly auth login`).
+
+## Iteracja 2026-12-28 — prostsza lista treningów (0.11.1)
+
+- Prośba użytkownika: usunąć liczbę z lewej na kartach, wyrównać resztę do lewej, łamać tekst tylko całymi częściami, liczbę treningów dnia pokazywać tylko powyżej 1.
+- Wspólne `TrainingMeta` i `DayCount` (`components/TrainingMeta.tsx`) dla listy zawodnika i historii u trenera. Każda część opisu to osobny element `flex-wrap`; dopiero część dłuższa niż cały wiersz (np. wiele przyrządów) łamie się w środku.
+- Kwadrat z liczbą służył też za znacznik zaznaczenia, więc w trybie zaznaczania jest `.training-check` po prawej w miejscu strzałki.
+- Sprawdzone: 273/273 testy, typy, build, audyt 0; przeglądarka na osobnej bazie: 375×812 (jasny, ciemny, zaznaczanie, trener), 320×640, 1280×800. Przytrzymanie wywołane zdarzeniami, nie palcem.
+- Odmiana „1 wejście / 3 wejścia / 5 wejść” (oraz wykonań i elementów w tych samych podpisach) na liście, w edytorze, u trenera i w panelu administratora: `entriesText`, `performedText`, `elementsWord` w `statistics.ts`, z testem.
+- Zacommitowane i wypchnięte na `dev` na prośbę użytkownika; niewdrożone.

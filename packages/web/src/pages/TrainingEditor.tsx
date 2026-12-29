@@ -1,3 +1,4 @@
+import { elementsWord, entriesWord } from '../statistics';
 import { FormEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { dragAccessibility, moveItem, positionsLabel, useLongPress, verticalOnly } from '../components/sortable';
@@ -398,7 +399,7 @@ export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { i
   const catalogOfEntry = (entry: TrainingEntry | undefined): Catalog => (entry && apparatusOf(entry)?.catalog) ?? 'trampoline';
   return <div className="page editor-page">
     <PageHeader title={savedId ? 'Edytuj trening' : 'Nowy trening'} eyebrow={dirty ? 'Niezapisane zmiany' : savedId ? 'Zmiany widoczne dla trenera' : 'Dziennik'} onBack={back}/>
-    <section className="date-panel"><label>Data treningu<input type="date" value={date} onChange={(e) => { setDate(e.target.value); markDirty(); }}/></label><div><strong>{entries.length}</strong><span>wejść</span></div><div><strong>{total}</strong><span>elementów</span></div></section>
+    <section className="date-panel"><label>Data treningu<input type="date" value={date} onChange={(e) => { setDate(e.target.value); markDirty(); }}/></label><div><strong>{entries.length}</strong><span>{entriesWord(entries.length)}</span></div><div><strong>{total}</strong><span>{elementsWord(total)}</span></div></section>
     <button className="add-entry" onClick={addEntry}><Icon name="plus"/><span><strong>Dodaj wejście</strong><small>Nowe wejście pojawi się na górze listy</small></span></button>
     {!!entries.length && <div className="entry-list-summary"><div><strong>Ostatnie wejścia</strong><small>Najnowsze na górze · przytrzymaj wejście lub pozycję, aby zaznaczyć · uchwyt po prawej zmienia kolejność</small></div><span>{visibleIndexes.length} z {entries.length}</span></div>}
     <div className="entries-list">
@@ -474,7 +475,7 @@ export function TrainingEditor({ initial, onBack, onSaved, setGlobalDirty }: { i
     })()
     : selection ? <div className="sticky-save selection-bar"><span><strong>{selection.size}</strong> zaznaczone</span><div><button className="button secondary" onClick={() => setSelection(null)}>Anuluj</button><button className="button secondary" onClick={duplicateSelected}>Duplikuj</button><button className="button danger" onClick={() => setConfirmDelete(true)}>Usuń</button></div></div>
       /* The more frequent "save and continue" is the main button, in the bottom-right corner. */
-      : <div className="sticky-save"><span><strong>{entries.length}</strong> wejść · <strong>{total}</strong> elementów</span><div><button className="button secondary" onClick={() => void save(true)} disabled={saving}>{saving ? 'Zapisywanie…' : 'Zapisz i zamknij'}</button><button className="button primary" onClick={() => void save(false)} disabled={saving}>{saving ? 'Zapisywanie…' : 'Zapisz i kontynuuj'}</button></div></div>}
+      : <div className="sticky-save"><span><strong>{entries.length}</strong> {entriesWord(entries.length)} · <strong>{total}</strong> {elementsWord(total)}</span><div><button className="button secondary" onClick={() => void save(true)} disabled={saving}>{saving ? 'Zapisywanie…' : 'Zapisz i zamknij'}</button><button className="button primary" onClick={() => void save(false)} disabled={saving}>{saving ? 'Zapisywanie…' : 'Zapisz i kontynuuj'}</button></div></div>}
     {confirmDelete && selection && <ConfirmDialog title={selection.size === 1 ? 'Usunąć wejście?' : `Usunąć wejścia (${selection.size})?`} confirmLabel="Tak, usuń" onCancel={() => setConfirmDelete(false)} onConfirm={removeSelected}><p>Zaznaczone wejścia znikną z tego treningu razem z ich czynnościami. Zmiana zapisze się po kliknięciu „Zapisz”.</p></ConfirmDialog>}
     {bulk && activitySelection && (() => {
       const count = activitySelection.indexes.size;
