@@ -4,13 +4,21 @@
 
 ## Stan bieżący
 
-**Aktualizacja:** 2026-12-28
+**Aktualizacja:** 2026-12-29
 
-**Etap:** produkcja działa na Fly.io w wersji 0.11.0 (baza v11, PR #9, wdrożona 2026-12-28).
+**Etap:** produkcja działa na Fly.io w wersji 0.11.1 (baza v11, PR #10, wdrożona 2026-12-29).
 
 **Weryfikacja 0.8.0:** 252 testy automatyczne (API 165, web 87), kontrola typów, build, audyt 0, migracja v10 w teście i na testowej kopii v9, test przeglądarkowy 375×812. Migracja v10 sprawdzona na kopii produkcji przed wdrożeniem i na produkcji po nim. Niezweryfikowane: przeciąganie palcem na iPhonie.
 
-## Wersja 0.11.1 — prostsza lista treningów (niewdrożona)
+## Wersja 0.11.2 — koniec ze starą wersją w telefonie (niewdrożona)
+
+- Strona startowa nie jest zapamiętywana przez przeglądarkę (`no-store`), więc przywrócona karta pobiera bieżącą wersję.
+- Aplikacja porównuje się z serwerem przy otwarciu i po powrocie do karty: zaraz po otwarciu odświeża się sama (raz), później pokazuje na górze „Jest nowa wersja aplikacji” z przyciskiem „Odśwież”.
+- Przyciski zapisu (i paski zaznaczania) stoją zawsze tuż nad dolnym menu; przy przewijaniu w dół menu już ich nie zasłania.
+- Biblioteka `glob` podniesiona do 15.0.20 (`overrides`) z powodu nowych zgłoszeń audytu.
+- Bez migracji bazy. 278 testów (API 175, web 103), typy, build i audyt 0; przeglądarka 375 i 1280 px. Niezweryfikowane na prawdziwym telefonie.
+
+## Wersja 0.11.1 — prostsza lista treningów (wdrożona 2026-12-29)
 
 - Karta treningu bez liczby wejść z lewej, tekst do lewej krawędzi; opis łamie się tylko całymi częściami („ukończone 4 z 9” razem).
 - Liczba treningów przy dacie tylko wtedy, gdy tego dnia był więcej niż jeden. To samo na liście u trenera.

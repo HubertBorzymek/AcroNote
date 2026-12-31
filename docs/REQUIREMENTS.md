@@ -113,6 +113,7 @@ Dokument rozróżnia wymagania bieżącego produktu od kierunków rozwoju. Fakty
 - **STA-11:** (od 0.11.0) wykres słupkowy na kolejne treningi: wysokość to wszystkie próby wybranego elementu (albo wszystkich elementów), dolna pełna część to udane, górna pusta to nieudane. Dwa treningi z jednego dnia to dwa słupki; przy wybranym elemencie widać tylko treningi, w których był. Dotknięcie słupka pokazuje dokładny opis pod wykresem.
 - **STA-12:** (od 0.11.0) średnia liczba elementów na trening i na wejście w wybranym okresie oraz wykres średniej na wejście w ostatnich 8 tygodniach lub 12 miesiącach. Średnia to suma elementów podzielona przez liczbę wejść (treningów); puste treningi się nie liczą, a przy wybranym elemencie liczą się tylko treningi z nim.
 - **STA-13:** (od 0.11.0) oceny treningów: średnia, mediana i liczba ocen oraz średnia w każdy dzień tygodnia. Bez wariancji i odchyleń. Widzi je tylko zawodnik; API trenera ich nie zwraca.
+- **UI-VER:** (od 0.11.2) otwarta stara wersja aplikacji rozpoznaje, że serwer ma inną. Zaraz po otwarciu, zanim użytkownik czegokolwiek dotknie, odświeża się sama (raz na daną wersję serwera); w innym razie pokazuje na górze komunikat z przyciskiem „Odśwież”, a przy niezapisanych zmianach prosi najpierw o zapis.
 - **UI-MSG:** (od 0.11.0) komunikaty informacyjne są na górze ekranu, na dole zostają tylko rzeczy do klikania. Potwierdzenia znikają same (co najmniej 4 s, w edytorze treningu 3–6 s), błędy czekają na dotknięcie.
 
 ### Sprzęty: trampolina, DMT, ścieżka (ustalone 2026-11-11)

@@ -499,4 +499,21 @@ Wersja 0.11.0, zacommitowana (`7bb85f0`) i wypchnięta na `dev` na prośbę uży
 - Kwadrat z liczbą służył też za znacznik zaznaczenia, więc w trybie zaznaczania jest `.training-check` po prawej w miejscu strzałki.
 - Sprawdzone: 273/273 testy, typy, build, audyt 0; przeglądarka na osobnej bazie: 375×812 (jasny, ciemny, zaznaczanie, trener), 320×640, 1280×800. Przytrzymanie wywołane zdarzeniami, nie palcem.
 - Odmiana „1 wejście / 3 wejścia / 5 wejść” (oraz wykonań i elementów w tych samych podpisach) na liście, w edytorze, u trenera i w panelu administratora: `entriesText`, `performedText`, `elementsWord` w `statistics.ts`, z testem.
+- Zacommitowane (`cc671bd`) i wypchnięte na `dev` na prośbę użytkownika.
+
+### Wdrożenie 0.11.1 (2026-12-29, PR #10, merge a3072be)
+
+- PR utworzył i scalił użytkownik. `deploy.yml` sukces, `/api/health` → `0.11.1+a3072be`, strona 200 z nową listą treningów; `/api/trainings`, `/api/stats/summary`, `/api/elements`, `/api/admin/users` i statystyki trenera bez logowania → 401.
+- Bez migracji bazy (nadal v11). Niezweryfikowane: liczba maszyn i zawartość bazy (wygasła sesja `flyctl`) oraz wygląd na prawdziwym telefonie.
+
+## Iteracja 2026-12-31 — stara wersja w telefonie (0.11.2)
+
+- Zgłoszenie: telefon pokazywał 0.8.0 (`c9d67b2`) 30 grudnia, choć produkcja działa na `0.11.1+a3072be` (sprawdzone: `/api/health`, strona pod 4 adresami i jej plik JS). Najpewniej Chrome przywrócił dawną kartę z pamięci podręcznej; nie da się tego potwierdzić bez telefonu.
+- Zapis ze starej 0.8.0 do nowego API jest zgodny (porównany kod): treningi zapisują się poprawnie, nazwy nie są ruszane. Różnica: duplikat w 0.8.0 nie kopiuje oznaczenia „nieukończony”.
+- `apps/api/src/app.ts`: `no-store` dla plików `.html`, opcja `webRoot` dla testów. `packages/web/src/version.ts`: porównanie z `/api/health` przy starcie i powrocie do karty, bez zegara, żeby zapomniana karta nie budziła maszyny Fly.
+- Karty otwarte przed 0.11.2 nie mają tego mechanizmu: trzeba je raz odświeżyć ręcznie.
+- `npm audit` zgłosił nowe podatności w `glob`/`minimatch` (zależności `@fastify/static`), które zablokowałyby CI. `overrides.glob` = ^15.0.20. npm nie stosuje nadpisania do istniejącego pliku blokady, więc wpisy przeniesiono ze świeżego; `npm ci` przechodzi, ale `npm ls` pokazuje „invalid” (kosmetyczne). Usunąć nadpisanie, gdy `@fastify/static` samo przejdzie na glob 15.
+- Sprawdzone: 278/278 testów, typy, build, audyt 0; przeglądarka na osobnej bazie z serwerem udającym nowszą wersję (jedno samoczynne odświeżenie, potem komunikat, tekst przy niezapisanych zmianach) i z tą samą wersją (brak komunikatu).
+- Użytkownik potwierdził, że po odświeżeniu telefon pokazuje właściwą wersję.
+- Przyciski zapisu chowały się pod dolne menu przy przewijaniu w dół: Chrome chowa wtedy swój pasek, `safe-area-inset-bottom` rośnie i menu robi się wyższe, a `.sticky-save` miało stałe `bottom:63px`. Teraz oba liczą się z tego samego: `61px + env(safe-area-inset-bottom)`. Odtworzone przez podstawienie wysokości 0/16/24/48 px w arkuszu: przed poprawką menu zasłaniało do 37 px przycisku, po niej 0, odstęp stały (edytor i zaznaczanie na liście, góra i dół strony). Na szerokim ekranie pasek nadal na samym dole. Niezweryfikowane na prawdziwym telefonie.
 - Zacommitowane i wypchnięte na `dev` na prośbę użytkownika; niewdrożone.
