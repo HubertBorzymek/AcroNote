@@ -1,4 +1,4 @@
-import Fastify, { type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import staticPlugin from '@fastify/static';
@@ -41,6 +41,8 @@ export type AppOptions = {
   secureCookies?: boolean;
   /** Number of reverse-proxy hops to trust for the client IP and protocol (Fly's edge = 1). */
   trustProxy?: number;
+  /** Folder with the built web application (tests use their own). */
+  webRoot?: string;
 };
 
 function rootPackageVersion(): string {
@@ -394,8 +396,10 @@ export async function buildApp(options: AppOptions = {}) {
   app.get('/api/coach/athletes/:athleteId/stats/times', auth, async (request,reply) => { const athleteId=Number((request.params as any).athleteId);if(!hasCoachAccess(db,athleteId,request.userId))return coachDenied(reply);const q=request.query as any;const apparatusId=apparatusQuery(db,athleteId,q.apparatusId);if(apparatusId===null)return reply.status(404).send({message:'Nie znaleziono sprzętu.'});return timeStats(db,athleteId,q.from,q.to,undefined,apparatusId,q.finished==='1'); });
   app.get('/api/coach/athletes/:athleteId/elements/:elementId/history', auth, async (request,reply) => {const p=request.params as any;const athleteId=Number(p.athleteId);if(!hasCoachAccess(db,athleteId,request.userId))return coachDenied(reply);return coachElementHistory(db,athleteId,Number(p.elementId),reply);});
 
-  const webRoot=resolve(fileURLToPath(new URL('../../../packages/web/dist',import.meta.url)));
-  if(existsSync(webRoot)){await app.register(staticPlugin,{root:webRoot});app.setNotFoundHandler((request,reply)=>{if(!request.url.startsWith('/api/'))return reply.sendFile('index.html');return reply.status(404).send({message:'Nie znaleziono zasobu.'});});}
+  const webRoot=options.webRoot??resolve(fileURLToPath(new URL('../../../packages/web/dist',import.meta.url)));
+  // The page itself must never be cached: a phone restoring an old tab would open an old version of the application.
+  const setHeaders=(reply:FastifyReply,path:string)=>{if(path.endsWith('.html'))reply.header('cache-control','no-store');};
+  if(existsSync(webRoot)){await app.register(staticPlugin,{root:webRoot,setHeaders});app.setNotFoundHandler((request,reply)=>{if(!request.url.startsWith('/api/'))return reply.sendFile('index.html');return reply.status(404).send({message:'Nie znaleziono zasobu.'});});}
   return app;
 }
 
